@@ -1,0 +1,15 @@
+# LAN-only HTTPS front for homelab-hud.
+# Install: apt install caddy, copy to /etc/caddy/Caddyfile, set HUD_HOSTNAME
+# and HUD_LAN_IP in /etc/default/caddy (or edit the defaults below), then
+# systemctl reload caddy.
+#
+# Host names must also be listed in allowedHosts in site.json.
+
+{$HUD_HOSTNAME:homelab.lan}, {$HUD_LAN_IP:192.0.2.1} {
+	tls internal
+	encode gzip
+
+	reverse_proxy 127.0.0.1:4180 {
+		header_up X-Forwarded-Proto https
+	}
+}

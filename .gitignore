@@ -1,0 +1,11 @@
+/bin/
+/web/node_modules/
+/web/dist/
+/site.json
+*.db
+*.db-wal
+*.db-shm
+*.tar.gz
+.env
+/coverage/
+.DS_Store
