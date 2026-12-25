@@ -8,4 +8,4 @@
 	path = /mnt/HDD
 	read only = No
 	guest ok = No
-	valid users = dakai, guest
+	valid users = alice, guest

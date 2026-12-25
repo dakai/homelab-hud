@@ -190,7 +190,7 @@ export function demoStorage(): StorageSnapshot {
       { device: '/dev/nvme0n1p2', model: 'INTEL SSDPEKKW128G7', passed: true, tempC: 39, powerOnHours: 7502, percentageUsed: 12, mediaErrors: 0 },
       { device: '/dev/sda1', model: 'TOSHIBA MQ04ABF100', passed: true, tempC: 29, powerOnHours: 30765, powerCycles: 56 },
     ],
-    shares: [{ name: 'public', path: '/mnt/HDD', comment: 'Shared disk', readOnly: false, guestOk: false, validUsers: ['dakai'] }],
+    shares: [{ name: 'public', path: '/mnt/HDD', comment: 'Shared disk', readOnly: false, guestOk: false, validUsers: ['alice'] }],
   }
 }
 

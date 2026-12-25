@@ -142,7 +142,7 @@ func (f *writesFixture) handler() http.Handler { return f.srv.Handler() }
 
 func TestSambaSplice(t *testing.T) {
 	orig := "[global]\n   workgroup = WORKGROUP\n\n[public]\n   path = /srv/share\n"
-	shares := []sambaShareInput{{Name: "media", Path: "/mnt/HDD/media", ReadOnly: true, ValidUsers: []string{"dakai"}}}
+	shares := []sambaShareInput{{Name: "media", Path: "/mnt/HDD/media", ReadOnly: true, ValidUsers: []string{"alice"}}}
 	out := spliceManagedShares(orig, shares)
 	if !strings.HasPrefix(out, orig) {
 		t.Errorf("original content not preserved:\n%s", out)

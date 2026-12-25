@@ -138,7 +138,7 @@ func TestParseSambaShares(t *testing.T) {
 	if s.Name != "public" || s.Path != "/mnt/HDD" || s.ReadOnly || s.GuestOK {
 		t.Errorf("share = %+v", s)
 	}
-	if len(s.ValidUsers) != 2 || s.ValidUsers[0] != "dakai" {
+	if len(s.ValidUsers) != 2 || s.ValidUsers[0] != "alice" {
 		t.Errorf("validUsers = %v", s.ValidUsers)
 	}
 }

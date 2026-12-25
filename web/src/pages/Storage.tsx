@@ -77,7 +77,7 @@ function SambaCard({ data }: { data: DashboardData }) {
                     className={`${cellInput} mt-1`}
                     value={(s.validUsers ?? []).join(', ')}
                     onChange={(e) => setRow(i, { validUsers: e.target.value.split(',').map((u) => u.trim()).filter(Boolean) })}
-                    placeholder="dakai"
+                    placeholder="username"
                   />
                 </label>
               </div>
