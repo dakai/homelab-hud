@@ -1,0 +1,9 @@
+{
+  "proxies": {
+    "GLOBAL": {"type": "Selector", "now": "Proxy", "all": ["Proxy", "DIRECT"]},
+    "Proxy": {"type": "Selector", "now": "node-a", "all": ["node-a", "node-b"]},
+    "node-a": {"type": "Shadowsocks"},
+    "node-b": {"type": "Vmess"},
+    "DIRECT": {"type": "Direct"}
+  }
+}

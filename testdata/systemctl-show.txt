@@ -1,0 +1,8 @@
+MainPID=123
+MemoryCurrent=186048512
+Id=mihomo.service
+ActiveState=active
+SubState=running
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-25 12:45:24 UTC
+Description=mihomo (Clash Meta) transparent proxy, TUN gateway

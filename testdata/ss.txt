@@ -1,0 +1,6 @@
+UNCONN 0 0 0.0.0.0:40000 0.0.0.0:* users:(("tailscaled",pid=10,fd=1))
+UNCONN 0 0 0.0.0.0:40000 0.0.0.0:* users:(("tailscaled",pid=10,fd=2))
+LISTEN 0 4096 127.0.0.1:9097 0.0.0.0:* users:(("mihomo",pid=11,fd=3))
+LISTEN 0 128 0.0.0.0:22 0.0.0.0:* users:(("sshd",pid=12,fd=4))
+LISTEN 0 32 192.0.2.1:53 0.0.0.0:* users:(("dnsmasq",pid=13,fd=5))
+LISTEN 0 4096 *:9090 *:* users:(("cockpit",pid=14,fd=6))

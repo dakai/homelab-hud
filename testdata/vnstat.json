@@ -1,0 +1,21 @@
+{
+  "vnstatversion": "2.13",
+  "jsonversion": "2",
+  "interfaces": [
+    {
+      "name": "eth0",
+      "alias": "uplink",
+      "traffic": {
+        "total": {"rx": 1000000, "tx": 2000000},
+        "day": [
+          {"timestamp": 1767139200, "rx": 100, "tx": 200},
+          {"timestamp": 1767225600, "rx": 300, "tx": 400}
+        ],
+        "month": [
+          {"timestamp": 1764547200, "rx": 500, "tx": 600},
+          {"timestamp": 1767225600, "rx": 700, "tx": 800}
+        ]
+      }
+    }
+  ]
+}

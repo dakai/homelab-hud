@@ -1,5 +1,5 @@
 SHELL := /usr/bin/env bash
-VERSION ?= 0.1.0-m0
+VERSION ?= 0.1.0-m1
 
 .PHONY: build web vet test check run clean
 

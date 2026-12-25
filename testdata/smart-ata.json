@@ -1,0 +1,8 @@
+{
+  "model_name": "TOSHIBA MQ04ABF100",
+  "smart_status": {"passed": true},
+  "temperature": {"current": 29},
+  "power_on_time": {"hours": 1234},
+  "power_cycle_count": 56,
+  "ata_smart_attributes": {"table": [{"id": 9, "raw": {"value": 1234}}]}
+}

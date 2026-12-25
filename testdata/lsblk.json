@@ -1,0 +1,12 @@
+{
+  "blockdevices": [
+    {"name": "loop0", "size": 1000, "type": "loop", "fstype": "squashfs", "mountpoints": ["/snap/x"], "label": null, "model": null, "serial": null, "rota": false, "tran": null},
+    {"name": "sda", "size": 1000204886016, "type": "disk", "fstype": null, "mountpoints": [null], "label": null, "model": "TOSHIBA MQ04ABF100", "serial": "SERIAL-A", "rota": true, "tran": "sata", "children": [
+      {"name": "sda1", "size": 1000203091968, "type": "part", "fstype": "ext4", "mountpoints": ["/mnt/HDD"], "label": "HDD", "model": null, "serial": null, "rota": true, "tran": null}
+    ]},
+    {"name": "nvme0n1", "size": 128035676160, "type": "disk", "fstype": null, "mountpoints": [null], "label": null, "model": "INTEL SSDPEKKW128G7", "serial": "SERIAL-B", "rota": false, "tran": "nvme", "children": [
+      {"name": "nvme0n1p1", "size": 1023410176, "type": "part", "fstype": "vfat", "mountpoints": ["/boot/efi"], "label": null, "model": null, "serial": null, "rota": false, "tran": null},
+      {"name": "nvme0n1p2", "size": 120000000000, "type": "part", "fstype": "ext4", "mountpoints": ["/"], "label": "root", "model": null, "serial": null, "rota": false, "tran": null}
+    ]}
+  ]
+}

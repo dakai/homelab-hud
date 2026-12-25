@@ -1,0 +1,1 @@
+[{"ifname":"br-lan","master":""},{"ifname":"eth0","master":"br-lan"},{"ifname":"lo","master":""}]

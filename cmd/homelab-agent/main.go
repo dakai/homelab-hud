@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"homelab-hud/internal/collect"
 	"homelab-hud/internal/config"
 	"homelab-hud/internal/server"
 	"homelab-hud/internal/version"
@@ -64,10 +65,12 @@ func main() {
 	}
 
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	mgr := collect.New(collect.Options{Site: site})
 	srv := server.New(server.Options{
 		Site:      site,
 		StaticDir: static,
 		Logger:    logger,
+		Collector: mgr,
 	})
 
 	httpSrv := &http.Server{
@@ -80,6 +83,8 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+
+	go mgr.Warm(ctx)
 
 	errCh := make(chan error, 1)
 	go func() {

@@ -1,0 +1,9 @@
+{
+  "downloadTotal": 1000,
+  "uploadTotal": 500,
+  "connections": [
+    {"metadata": {"sourceIP": "192.0.2.101"}, "upload": 100, "download": 400},
+    {"metadata": {"sourceIP": "192.0.2.101"}, "upload": 50, "download": 150},
+    {"metadata": {"sourceIP": "192.0.2.102"}, "upload": 10, "download": 20}
+  ]
+}

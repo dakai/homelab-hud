@@ -1,0 +1,6 @@
+{
+  "rules": [
+    {"type": "RuleSet", "payload": "geosite:example"},
+    {"type": "MATCH", "payload": "DIRECT"}
+  ]
+}

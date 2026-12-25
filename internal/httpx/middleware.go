@@ -89,3 +89,14 @@ func (s *statusRecorder) Write(b []byte) (int, error) {
 	s.written += n
 	return n, err
 }
+
+// Flush lets streaming handlers (SSE) keep working through the logger wrapper.
+func (s *statusRecorder) Flush() {
+	if f, ok := s.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+func (s *statusRecorder) Unwrap() http.ResponseWriter {
+	return s.ResponseWriter
+}

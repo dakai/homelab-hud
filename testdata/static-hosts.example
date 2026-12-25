@@ -1,3 +1,6 @@
 # Static DHCP reservations (dnsmasq shared mode)
+# laptop
 dhcp-host=02:00:5e:00:53:01,192.0.2.101
+# phone
 dhcp-host=02:00:5e:00:53:02,192.0.2.102
+dhcp-host=02:00:5e:00:53:03,192.0.2.103,tablet

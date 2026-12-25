@@ -130,8 +130,11 @@ export default function App() {
           ) : (
             <div className="space-y-5">
               <div className="rounded-lg border border-sky-500/30 bg-sky-500/5 px-4 py-3 text-sm text-sky-200">
-                <span className="font-medium">M0 shell.</span> Read-only: configuration summary and basic host facts.
-                Live collectors for ports, clients, proxy, storage and services arrive in M1.
+                <span className="font-medium">M1 backend live.</span> Read-only collectors and the SSE stream are
+                running (<code>/api/v1/network</code>, <code>clients</code>, <code>proxy</code>, <code>storage</code>,{' '}
+                <code>services</code>, <code>hardware</code>, <code>wan</code>, <code>vnstat</code>,{' '}
+                <code>telemetry</code>, <code>stream</code>). This page is still the M0 shell until M2 builds the
+                pages.
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

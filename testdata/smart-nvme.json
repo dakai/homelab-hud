@@ -1,0 +1,10 @@
+{
+  "model_name": "INTEL SSDPEKKW128G7",
+  "smart_status": {"passed": true},
+  "nvme_smart_health_information_log": {
+    "temperature": 39,
+    "percentage_used": 12,
+    "power_on_hours": 7502,
+    "media_errors": 1
+  }
+}

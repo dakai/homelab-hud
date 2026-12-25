@@ -1,7 +1,10 @@
 package server
 
 import (
+	"bufio"
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -12,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"homelab-hud/internal/collect"
 	"homelab-hud/internal/config"
 )
 
@@ -38,13 +42,22 @@ func testSite(t *testing.T) *config.Site {
 	return s
 }
 
+type failRunner struct{}
+
+func (failRunner) Run(context.Context, string, ...string) (string, error) {
+	return "", errors.New("unavailable in test")
+}
+
 func testServer(t *testing.T, staticDir string, now func() time.Time) *Server {
 	t.Helper()
+	site := testSite(t)
+	col := collect.New(collect.Options{Site: site, Runner: failRunner{}})
 	return New(Options{
-		Site:      testSite(t),
+		Site:      site,
 		StaticDir: staticDir,
 		Logger:    testLogger(),
 		Now:       now,
+		Collector: col,
 	})
 }
 
@@ -108,6 +121,86 @@ func TestOverview(t *testing.T) {
 	}
 	if body.Config.Timezone != "Asia/Hong_Kong" {
 		t.Errorf("timezone = %q", body.Config.Timezone)
+	}
+	if body.Live.WAN == nil || body.Live.Network == nil || body.Live.Clients == nil ||
+		body.Live.Proxy == nil || body.Live.Storage == nil || body.Live.Services == nil || body.Live.Hardware == nil {
+		t.Errorf("live sections missing: %+v", body.Live)
+	}
+	if body.Live.Clients != nil && body.Live.Clients.Total != 0 {
+		t.Errorf("clients total = %d, want 0 with no fixtures", body.Live.Clients.Total)
+	}
+}
+
+func TestAPIEndpoints(t *testing.T) {
+	srv := testServer(t, "", nil)
+	h := srv.Handler()
+	paths := []string{
+		"/api/v1/network",
+		"/api/v1/clients",
+		"/api/v1/proxy",
+		"/api/v1/storage",
+		"/api/v1/services",
+		"/api/v1/hardware",
+		"/api/v1/wan",
+		"/api/v1/vnstat",
+		"/api/v1/telemetry",
+	}
+	for _, p := range paths {
+		rec := doReq(h, http.MethodGet, p, "127.0.0.1:4180")
+		if rec.Code != http.StatusOK {
+			t.Errorf("%s: status = %d body=%s", p, rec.Code, rec.Body.String())
+			continue
+		}
+		if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "application/json") {
+			t.Errorf("%s: content-type = %q", p, ct)
+		}
+		var v any
+		if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil {
+			t.Errorf("%s: decode: %v", p, err)
+		}
+	}
+}
+
+func TestStream(t *testing.T) {
+	srv := testServer(t, "", nil)
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/api/v1/stream", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("stream request: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d", resp.StatusCode)
+	}
+	if ct := resp.Header.Get("Content-Type"); ct != "text/event-stream" {
+		t.Errorf("content-type = %q", ct)
+	}
+
+	sc := bufio.NewScanner(resp.Body)
+	sc.Buffer(make([]byte, 64*1024), 1024*1024)
+	seen := map[string]bool{}
+	for sc.Scan() {
+		line := sc.Text()
+		if strings.HasPrefix(line, "event: ") {
+			seen[strings.TrimPrefix(line, "event: ")] = true
+		}
+		if seen["hello"] && seen["telemetry"] {
+			break
+		}
+	}
+	if !seen["hello"] {
+		t.Error("missing hello event")
+	}
+	if !seen["telemetry"] {
+		t.Error("missing telemetry event")
 	}
 }
 

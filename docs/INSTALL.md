@@ -81,10 +81,9 @@ sudo ./deploy/uninstall.sh          # keeps config + data
 sudo ./deploy/uninstall.sh --purge  # removes everything
 ```
 
-## Notes for M0
+## Notes for M1
 
 - No authentication yet (M3). Keep it on loopback + TLS and do not expose it.
 - The rescue listener (`rescuePort`) and write transactions arrive in M4.
-- The systemd unit is hardened with `ProtectSystem=strict` and
-  `ReadWritePaths=-/var/lib/homelab-hud -/run/homelab-hud`. M4 adds the
-  specific config paths it needs to write.
+- Collectors run as root (mihomo secret, SMART, conntrack, RAPL). In M1 the
+  systemd unit keeps the M0 hardening; capability bounding is tuned in M4.

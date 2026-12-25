@@ -1,14 +1,10 @@
 package server
 
 import (
-	"bufio"
 	"net/http"
-	"os"
-	"sort"
-	"strconv"
-	"strings"
 	"time"
 
+	"homelab-hud/internal/collect"
 	"homelab-hud/internal/config"
 	"homelab-hud/internal/httpx"
 	"homelab-hud/internal/version"
@@ -17,22 +13,23 @@ import (
 func versionString() string { return version.Version }
 
 type overviewResponse struct {
-	GeneratedAt string         `json:"generatedAt"`
-	Version     string         `json:"version"`
-	Host        hostFacts      `json:"host"`
-	Config      configSummary  `json:"config"`
-	Modules     []moduleStatus `json:"modules"`
+	GeneratedAt string            `json:"generatedAt"`
+	Version     string            `json:"version"`
+	Host        collect.HostFacts `json:"host"`
+	Config      configSummary     `json:"config"`
+	Live        overviewLive      `json:"live"`
+	Modules     []moduleStatus    `json:"modules"`
 }
 
-type hostFacts struct {
-	Hostname          string    `json:"hostname,omitempty"`
-	OS                string    `json:"os,omitempty"`
-	Kernel            string    `json:"kernel,omitempty"`
-	UptimeSeconds     *float64  `json:"uptimeSeconds"`
-	Load              []float64 `json:"load"`
-	MemTotalBytes     *uint64   `json:"memTotalBytes"`
-	MemAvailableBytes *uint64   `json:"memAvailableBytes"`
-	Interfaces        []string  `json:"interfaces"`
+type overviewLive struct {
+	WAN      *collect.WANStatus        `json:"wan,omitempty"`
+	Network  *collect.NetworkSummary   `json:"network,omitempty"`
+	Clients  *collect.ClientCounts     `json:"clients,omitempty"`
+	Proxy    *collect.ProxyQuick       `json:"proxy,omitempty"`
+	Storage  *collect.StorageSnapshot  `json:"storage,omitempty"`
+	Services *collect.ServicesSnapshot `json:"services,omitempty"`
+	Hardware *collect.HardwareSnapshot `json:"hardware,omitempty"`
+	Vnstat   *collect.VnstatSnapshot   `json:"vnstat,omitempty"`
 }
 
 type configSummary struct {
@@ -83,10 +80,21 @@ type moduleStatus struct {
 func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 	now := s.now()
 	site := s.site
+	ctx := r.Context()
+
+	wan := s.col.WAN(ctx)
+	network := s.col.NetworkSummary(ctx)
+	clients := s.col.Clients(ctx)
+	proxy := s.col.ProxyQuick(ctx)
+	storage := s.col.Storage(ctx)
+	services := s.col.Services(ctx)
+	hardware := s.col.Hardware(ctx)
+	vnstat := s.col.Vnstat(ctx)
+
 	resp := overviewResponse{
 		GeneratedAt: now.In(site.Location()).Format(time.RFC3339),
 		Version:     version.Version,
-		Host:        readHostFacts(),
+		Host:        s.col.HostFacts(),
 		Config: configSummary{
 			Timezone:   site.Timezone,
 			DataDir:    site.DataDir,
@@ -118,119 +126,31 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 			Storage:  site.Storage,
 			Services: site.Services.Whitelist,
 		},
+		Live: overviewLive{
+			WAN:      &wan,
+			Network:  &network,
+			Clients:  &clients.Counts,
+			Proxy:    &proxy,
+			Storage:  &storage,
+			Services: &services,
+			Hardware: &hardware,
+			Vnstat:   &vnstat,
+		},
 		Modules: defaultModules(),
 	}
 	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
-// readHostFacts reads only cheap procfs/sysfs files. Missing values stay nil
-// so the UI can show "—" instead of a fake zero.
-func readHostFacts() hostFacts {
-	var h hostFacts
-	h.Hostname, _ = os.Hostname()
-	h.OS = readOSPrettyName("/etc/os-release")
-	if b, err := os.ReadFile("/proc/sys/kernel/osrelease"); err == nil {
-		h.Kernel = strings.TrimSpace(string(b))
-	}
-	if v, ok := readFirstFloat("/proc/uptime"); ok {
-		h.UptimeSeconds = &v
-	}
-	if f, err := os.Open("/proc/loadavg"); err == nil {
-		defer f.Close()
-		sc := bufio.NewScanner(f)
-		if sc.Scan() {
-			fields := strings.Fields(sc.Text())
-			for i := 0; i < 3 && i < len(fields); i++ {
-				if v, err := strconv.ParseFloat(fields[i], 64); err == nil {
-					h.Load = append(h.Load, v)
-				}
-			}
-		}
-	}
-	if total, avail, ok := readMemInfo("/proc/meminfo"); ok {
-		h.MemTotalBytes = &total
-		h.MemAvailableBytes = &avail
-	}
-	if entries, err := os.ReadDir("/sys/class/net"); err == nil {
-		for _, e := range entries {
-			h.Interfaces = append(h.Interfaces, e.Name())
-		}
-		sort.Strings(h.Interfaces)
-	}
-	return h
-}
-
-func readOSPrettyName(path string) string {
-	f, err := os.Open(path)
-	if err != nil {
-		return ""
-	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		if strings.HasPrefix(sc.Text(), "PRETTY_NAME=") {
-			v := strings.TrimPrefix(sc.Text(), "PRETTY_NAME=")
-			return strings.Trim(v, `"`)
-		}
-	}
-	return ""
-}
-
-func readFirstFloat(path string) (float64, bool) {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return 0, false
-	}
-	fields := strings.Fields(string(b))
-	if len(fields) == 0 {
-		return 0, false
-	}
-	v, err := strconv.ParseFloat(fields[0], 64)
-	if err != nil {
-		return 0, false
-	}
-	return v, true
-}
-
-func readMemInfo(path string) (total, available uint64, ok bool) {
-	f, err := os.Open(path)
-	if err != nil {
-		return 0, 0, false
-	}
-	defer f.Close()
-	var haveTotal, haveAvail bool
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		line := sc.Text()
-		switch {
-		case strings.HasPrefix(line, "MemTotal:"):
-			total, haveTotal = parseKBLine(line)
-		case strings.HasPrefix(line, "MemAvailable:"):
-			available, haveAvail = parseKBLine(line)
-		}
-	}
-	return total, available, haveTotal && haveAvail
-}
-
-func parseKBLine(line string) (uint64, bool) {
-	fields := strings.Fields(line)
-	if len(fields) < 2 {
-		return 0, false
-	}
-	kb, err := strconv.ParseUint(fields[1], 10, 64)
-	if err != nil {
-		return 0, false
-	}
-	return kb * 1024, true
-}
-
 func defaultModules() []moduleStatus {
 	return []moduleStatus{
-		{ID: "overview", Name: "Overview", Status: "partial", Note: "M0: config + host facts; full telemetry in M1"},
-		{ID: "clients", Name: "Clients", Status: "not_implemented", Note: "M1"},
-		{ID: "proxy", Name: "Proxy", Status: "not_implemented", Note: "M1"},
-		{ID: "storage", Name: "Storage", Status: "not_implemented", Note: "M1"},
-		{ID: "services", Name: "Services", Status: "not_implemented", Note: "M1"},
+		{ID: "overview", Name: "Overview", Status: "ok", Note: "M1: live read-only collectors"},
+		{ID: "network", Name: "Network", Status: "ok", Note: "M1: interfaces, routes, neighbors, DHCP/DNS"},
+		{ID: "clients", Name: "Clients", Status: "ok", Note: "M1: static hosts, leases, neighbors, proxy usage"},
+		{ID: "proxy", Name: "Proxy", Status: "ok", Note: "M1: read-only mihomo API"},
+		{ID: "storage", Name: "Storage", Status: "ok", Note: "M1: lsblk, statfs, SMART, Samba read"},
+		{ID: "services", Name: "Services", Status: "ok", Note: "M1: systemd, sockets, tailscale"},
+		{ID: "hardware", Name: "Hardware", Status: "ok", Note: "M1: hwmon, cpufreq, RAPL"},
+		{ID: "vnstat", Name: "Traffic history", Status: "ok", Note: "M1: vnstat --json read"},
 		{ID: "policy", Name: "Device policy", Status: "not_implemented", Note: "M4"},
 		{ID: "speed", Name: "Speed tests", Status: "not_implemented", Note: "M5"},
 		{ID: "auth", Name: "Auth & tokens", Status: "not_implemented", Note: "M3"},

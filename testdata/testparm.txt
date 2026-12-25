@@ -1,0 +1,11 @@
+# Global parameters
+[global]
+	workgroup = WORKGROUP
+	security = USER
+
+[public]
+	comment = Shared disk
+	path = /mnt/HDD
+	read only = No
+	guest ok = No
+	valid users = dakai, guest

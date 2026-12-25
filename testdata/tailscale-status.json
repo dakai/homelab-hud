@@ -1,0 +1,14 @@
+{
+  "BackendState": "Running",
+  "MagicDNSSuffix": "tailnet.example",
+  "Self": {
+    "HostName": "gateway",
+    "DNSName": "gateway.tailnet.example.",
+    "TailscaleIPs": ["100.64.0.1", "fd7a:115c:a1e0::1"],
+    "Online": true
+  },
+  "Peer": {
+    "peer-1": {"HostName": "laptop", "Online": true, "ExitNode": false},
+    "peer-2": {"HostName": "exit-node", "Online": false, "ExitNode": true}
+  }
+}

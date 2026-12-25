@@ -4,9 +4,10 @@ A local, read-mostly console for a Debian-based home router: WAN/LAN health,
 ports, clients, mihomo proxy, storage, services and hardware on one page.
 One Go binary + one React page, no cloud, no external database.
 
-> **Status: M0 (foundation).** The repo builds, serves a shell UI and exposes
-> `GET /api/v1/health` + `GET /api/v1/overview` (config summary + cheap host
-> facts). Live collectors and all write paths arrive in later phases.
+> **Status: M1 (read-only collectors + SSE).** The agent now exposes live
+> `/api/v1/{network,clients,proxy,storage,services,hardware,wan,vnstat,telemetry}`
+> endpoints and an SSE stream at `/api/v1/stream`. The web page is still the
+> M0 shell; M2 builds the real pages. No write paths yet.
 
 ## Layout
 
