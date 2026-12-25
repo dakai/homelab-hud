@@ -115,6 +115,17 @@ CREATE TABLE IF NOT EXISTS quota_usage (
   bytes INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (mac, day)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS speedtests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  method TEXT NOT NULL DEFAULT '',
+  down_mbps REAL,
+  up_mbps REAL,
+  ping_ms REAL,
+  detail TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_speedtests_ts ON speedtests(ts);
 `
 
 type Store struct {
@@ -462,6 +473,7 @@ func (s *Store) Prune(now time.Time) error {
 		{`DELETE FROM client_samples WHERE ts < ?`, []any{n - 7*86400}},
 		{`DELETE FROM events WHERE ts < ?`, []any{n - 90*86400}},
 		{`DELETE FROM audit WHERE ts < ?`, []any{n - 365*86400}},
+		{`DELETE FROM speedtests WHERE ts < ?`, []any{n - 365*86400}},
 		{`DELETE FROM quota_usage WHERE day < ?`, []any{time.Unix(n-90*86400, 0).Format("2006-01-02")}},
 	}
 	for _, st := range stmts {

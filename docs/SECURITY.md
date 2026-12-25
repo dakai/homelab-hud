@@ -1,8 +1,8 @@
 # Security
 
-**Status: M4.** The auth lock and transactional safe writes are implemented
-(see below). Keep the agent on loopback behind the TLS reverse proxy; never
-expose it to the WAN.
+**Status: M5.** The auth lock, transactional safe writes and bounded
+diagnostic tools are implemented (see below). Keep the agent on loopback
+behind the TLS reverse proxy; never expose it to the WAN.
 
 ## Current design
 
@@ -34,11 +34,12 @@ expose it to the WAN.
   creation (CLI or web UI with password re-authentication); only hashes and a
   short prefix are stored. Optional MAC/host pins are recorded for future
   write paths.
-- **Audit:** logins, logouts, token create/revoke, registry writes and MCP
-  tool calls are appended to the `audit` table (365-day retention) with
-  actor, action, target, source IP and result — never secrets.
+- **Audit:** logins, logouts, token create/revoke, registry writes, MCP
+  tool calls, speed tests and diagnostic tool runs are appended to the
+  `audit` table (365-day retention) with actor, action, target, source IP
+  and result — never secrets.
 
-## Known limits (M4)
+## Known limits (M5)
 
 - One shared password (no per-user accounts). Anyone with a session is a
   full web administrator except that token creation needs re-authentication.
@@ -59,6 +60,10 @@ expose it to the WAN.
   restore does not overwrite history.db.
 - Samba share path permissions and `/mnt/HDD` mode are outside this
   project; review them separately.
+- Diagnostic tools are single-flight, time-boxed and audited, but any
+  `read`-scoped token can run them (including a LAN port check and a
+  preset-filter capture). Speed tests consume real bandwidth (~35 MB for
+  the HTTP fallback path; Ookla CLI uses its own transfer sizes).
 
 ## Reporting
 

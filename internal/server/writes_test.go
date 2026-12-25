@@ -23,8 +23,9 @@ import (
 
 // fakeExec records commands and returns canned output.
 type fakeExec struct {
-	mu    sync.Mutex
-	calls []string
+	mu      sync.Mutex
+	calls   []string
+	outputs map[string]string
 }
 
 func (f *fakeExec) Run(_ context.Context, name string, args ...string) (string, error) {
@@ -32,6 +33,11 @@ func (f *fakeExec) Run(_ context.Context, name string, args ...string) (string, 
 	defer f.mu.Unlock()
 	line := name + " " + strings.Join(args, " ")
 	f.calls = append(f.calls, line)
+	for prefix, out := range f.outputs {
+		if strings.HasPrefix(line, prefix) {
+			return out, nil
+		}
+	}
 	switch {
 	case strings.HasPrefix(line, "systemctl is-active"):
 		return "active\n", nil
@@ -119,7 +125,7 @@ func makeWritesServer(t *testing.T, mutate func(siteDataDir string)) *writesFixt
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	fx := &fakeExec{}
+	fx := &fakeExec{outputs: map[string]string{}}
 	txnMgr := txn.New(site.DataDir, []string{etcDir, filepath.Dir(smbFile), filepath.Dir(policyFile), site.DataDir}, txn.Options{Runner: fx})
 	col := collect.New(collect.Options{Site: site, Runner: failRunner{}})
 	policyMgr := policy.New(site, col, st, txnMgr, policy.Options{Runner: fx})

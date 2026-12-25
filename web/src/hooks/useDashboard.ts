@@ -4,6 +4,7 @@ import {
   fetchAuthMe,
   fetchBackups,
   fetchClients,
+  fetchConntrack,
   fetchHardware,
   fetchHealth,
   fetchHostHistory,
@@ -14,6 +15,7 @@ import {
   fetchProxy,
   fetchRegistry,
   fetchRescue,
+  fetchSpeedResults,
   fetchServices,
   fetchStaticHosts,
   fetchStorage,
@@ -29,6 +31,7 @@ import type {
   AuthMe,
   BackupInfo,
   ClientsResponse,
+  ConntrackSummary,
   HardwareSnapshot,
   Health,
   HostHistory,
@@ -40,6 +43,7 @@ import type {
   RegistryEntry,
   RescueStatus,
   ServicesSnapshot,
+  SpeedResult,
   StaticHostEntry,
   StorageSnapshot,
   Telemetry,
@@ -72,6 +76,8 @@ export type DashboardData = {
   backups: BackupInfo[] | null
   rescue: RescueStatus | null
   staticHosts: StaticHostEntry[] | null
+  speedResults: SpeedResult[]
+  conntrack: ConntrackSummary | null
   liveConnected: boolean
   errors: string[]
   updatedAt: number | null
@@ -102,6 +108,8 @@ const initial: DashboardData = {
   backups: null,
   rescue: null,
   staticHosts: null,
+  speedResults: [],
+  conntrack: null,
   liveConnected: false,
   errors: [],
   updatedAt: null,
@@ -139,6 +147,8 @@ export function useDashboard(): DashboardData {
       fetchBackups().catch(() => ({ backups: [] as BackupInfo[] })),
       fetchRescue().catch(() => null),
       fetchStaticHosts().catch(() => ({ hosts: [] as StaticHostEntry[] })),
+      fetchSpeedResults().catch(() => ({ results: [] as SpeedResult[] })),
+      fetchConntrack().catch(() => null),
     ])
     const errors: string[] = []
     const ok = <T,>(r: PromiseSettledResult<T>, name: string): T | null => {
@@ -169,6 +179,8 @@ export function useDashboard(): DashboardData {
       backups: ok(results[19], 'backups')?.backups ?? null,
       rescue: ok(results[20], 'rescue'),
       staticHosts: ok(results[21], 'staticHosts')?.hosts ?? null,
+      speedResults: ok(results[22], 'speedResults')?.results ?? [],
+      conntrack: ok(results[23], 'conntrack'),
     }
     setData((prev) => ({ ...prev, ...next, errors, updatedAt: Date.now(), loading: false }))
   }, [])

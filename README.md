@@ -4,13 +4,11 @@ A local, read-mostly console for a Debian-based home router: WAN/LAN health,
 ports, clients, mihomo proxy, storage, services and hardware on one page.
 One Go binary + one React page, no cloud, no external database.
 
-> **Status: M4 (safe writes).** Dashboard + history + auth from M2/M3, plus
-> transactional writes: snapshot → validate → apply → probe → confirm (30s
-> window), automatic rollback by the separate `homelab-guardian` process and
-> a LAN-only rescue page on the configured rescue port. Covered: static DHCP
-> hosts, mihomo mode/select (runtime), device policy (pause/schedule/daily
-> quota in `table inet homelab`), Samba shares, allowlisted service restart,
-> WAN reconnect, and backup/restore.
+> **Status: M5 (speed tests & tools).** Dashboard + history + auth + safe
+> writes from M2–M4, plus bounded diagnostics: WAN/LAN/proxy speed tests
+> with persistent history, and single-flight audited tools (ping,
+> traceroute, DNS lookup, TCP port check, conntrack summary, preset-filter
+> packet capture).
 
 ## Layout
 
@@ -25,6 +23,7 @@ internal/history/      recorder: samples + event diffs (WAN, iface, proxy, clien
 internal/store/        SQLite history, rollups, retention, event timeline, audit, policy state
 internal/txn/          safe-write transactions (snapshot/validate/apply/probe/confirm, rollback)
 internal/policy/       device policy compiler + ticker (table inet homelab)
+internal/speedtest/    WAN/LAN/proxy speed tests (Ookla CLI / speedtest-cli / HTTP, iperf3)
 internal/httpx/        JSON helpers, security headers, host guard, logging
 internal/server/       routes, overview, API handlers, SSE stream, static SPA serving
 internal/sysx/         injectable command runner (for collectors)
@@ -48,6 +47,7 @@ testdata/              sanitized fixtures (reserved ranges only)
 - Auth (scope `read` unless noted): `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `GET/POST /api/v1/tokens` + `DELETE /api/v1/tokens/{id}` (web session, re-auth to create), `GET /api/v1/audit` (scope `audit:read`), `GET/POST /api/v1/registry` + `DELETE /api/v1/registry/{id}` (writes need `registry:write`)
 - AI: `POST /mcp` (stateless JSON-RPC tools, read-only), `GET /llms.txt`
 - Safe writes (all transactional, scope noted): `GET/PUT /api/v1/dhcp/static` (`dhcp:write`), `PUT /api/v1/proxy/mode` + `PUT /api/v1/proxy/select` (`proxy:write`), `GET /api/v1/policy` + `PUT/DELETE /api/v1/policy/devices/{mac}` + `POST /api/v1/policy/lift-all` (`policy:write`), `PUT /api/v1/samba/shares` (`samba:write`), `POST /api/v1/services/{unit}/restart` + `POST /api/v1/system/wan-reconnect` + backup create/list/download/delete + `POST /api/v1/system/restore` (`system:write`), `GET /api/v1/rescue`, `GET /api/v1/transactions/pending` + `POST /api/v1/transactions/{id}/confirm|cancel`
+- Speed & tools (read scope, single-flight, audited): `POST /api/v1/speedtest/wan|lan|proxy`, `GET /api/v1/speedtest/results`, `POST /api/v1/tools/ping|traceroute|dns|port|capture`, `GET /api/v1/tools/conntrack`
 
 ## Auth quick start
 

@@ -576,4 +576,67 @@ export type RescueStatus = {
   policyTableExists?: boolean
 }
 
+export type SpeedResult = {
+  id?: number
+  ts?: string
+  kind: string
+  method: string
+  downloadMbps?: number
+  uploadMbps?: number
+  pingMs?: number
+  server?: string
+  detail?: string
+}
+
+export type SpeedRunResponse = SpeedResult & {
+  jitterMs?: number
+  server?: string
+  bytesDown?: number
+  bytesUp?: number
+  durationMs?: number
+  error?: string
+}
+
+export type PingToolResult = {
+  target: string
+  transmitted: number
+  received: number
+  lossPct: number
+  avgMs?: number
+  lines: string[]
+}
+
+export type TraceResult = {
+  target: string
+  hops: { hop: number; ip?: string }[]
+  lines: string[]
+}
+
+export type DNSResult = {
+  name: string
+  type: string
+  records: string[] | null
+}
+
+export type PortResult = {
+  target: string
+  open: boolean
+  connectMs: number
+  error?: string
+}
+
+export type CaptureResult = {
+  iface: string
+  preset?: string
+  seconds?: number
+  lines: string[]
+}
+
+export type ConntrackSummary = {
+  total: number
+  byProto: Record<string, number>
+  byState: Record<string, number>
+}
+
+
 

@@ -4,7 +4,10 @@ import type {
   AuditEntry,
   AuthMe,
   BackupInfo,
+  CaptureResult,
   ClientsResponse,
+  ConntrackSummary,
+  DNSResult,
   HardwareSnapshot,
   Health,
   HostHistory,
@@ -12,17 +15,22 @@ import type {
   NetworkSnapshot,
   Overview,
   PendingTxn,
+  PingToolResult,
   PolicyResponse,
+  PortResult,
   ProxySnapshot,
   RegistryEntry,
   RegistryResponse,
   RescueStatus,
   ServicesSnapshot,
   Share,
+  SpeedResult,
+  SpeedRunResponse,
   StaticHostEntry,
   StorageSnapshot,
   Telemetry,
   TimelineResponse,
+  TraceResult,
   VnstatSnapshot,
   WANStatus,
 } from './types'
@@ -212,3 +220,27 @@ export const backupDownloadURL = (name: string) => `/api/v1/system/backups/${enc
 
 export const fetchRescue = (): Promise<RescueStatus> =>
   DEMO ? Promise.resolve(mock.demoRescue()) : getJSON('/api/v1/rescue')
+
+export const runSpeedtest = (kind: string, body?: { target?: string; port?: number }): Promise<SpeedRunResponse> =>
+  DEMO ? Promise.resolve(mock.demoSpeedRun(kind)) : sendJSON('POST', `/api/v1/speedtest/${kind}`, body ?? {})
+
+export const fetchSpeedResults = (): Promise<{ results: SpeedResult[] }> =>
+  DEMO ? Promise.resolve({ results: mock.demoSpeedResults() }) : getJSON('/api/v1/speedtest/results?limit=50')
+
+export const pingTool = (target: string, count: number): Promise<PingToolResult> =>
+  DEMO ? Promise.resolve(mock.demoPing(target)) : sendJSON('POST', '/api/v1/tools/ping', { target, count })
+
+export const tracerouteTool = (target: string, maxHops: number): Promise<TraceResult> =>
+  DEMO ? Promise.resolve(mock.demoTrace(target)) : sendJSON('POST', '/api/v1/tools/traceroute', { target, maxHops })
+
+export const dnsTool = (name: string, type: string): Promise<DNSResult> =>
+  DEMO ? Promise.resolve(mock.demoDNS(name, type)) : sendJSON('POST', '/api/v1/tools/dns', { name, type })
+
+export const portTool = (host: string, port: number): Promise<PortResult> =>
+  DEMO ? Promise.resolve(mock.demoPort(`${host}:${port}`)) : sendJSON('POST', '/api/v1/tools/port', { host, port })
+
+export const captureTool = (iface: string, preset: string, seconds: number): Promise<CaptureResult> =>
+  DEMO ? Promise.resolve(mock.demoCapture(iface)) : sendJSON('POST', '/api/v1/tools/capture', { iface, preset, seconds })
+
+export const fetchConntrack = (): Promise<ConntrackSummary> =>
+  DEMO ? Promise.resolve(mock.demoConntrack()) : getJSON('/api/v1/tools/conntrack')

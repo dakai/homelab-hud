@@ -3,23 +3,31 @@ import type {
   AuditEntry,
   AuthMe,
   BackupInfo,
+  CaptureResult,
   ClientsResponse,
   Client,
+  ConntrackSummary,
+  DNSResult,
   HardwareSnapshot,
   HostHistory,
   HostFacts,
   InterfaceHistory,
   NetworkSnapshot,
   Overview,
+  PingToolResult,
   PolicyResponse,
+  PortResult,
   ProxySnapshot,
   RegistryEntry,
   RescueStatus,
   ServicesSnapshot,
+  SpeedResult,
+  SpeedRunResponse,
   StaticHostEntry,
   StorageSnapshot,
   Telemetry,
   TimelineResponse,
+  TraceResult,
   VnstatSnapshot,
   WANStatus,
 } from './types'
@@ -439,4 +447,64 @@ export function demoBackups(): BackupInfo[] {
 export function demoRescue(): RescueStatus {
   return { port: 4443, pending: null, guardian: 'active', policyTableExists: true }
 }
+
+export function demoSpeedResults(): SpeedResult[] {
+  const now = new Date()
+  const ago = (h: number) => new Date(now.getTime() - h * 3600_000).toISOString()
+  return [
+    { id: 3, ts: ago(1), kind: 'wan', method: 'ookla', downloadMbps: 812.4, uploadMbps: 145.2, pingMs: 8.4, detail: 'server=Example HK' },
+    { id: 2, ts: ago(5), kind: 'lan', method: 'iperf3-loopback', downloadMbps: 2350.0, uploadMbps: 2280.0, detail: 'server=192.0.2.1' },
+    { id: 1, ts: ago(9), kind: 'proxy', method: 'http-proxy', downloadMbps: 640.1, uploadMbps: 120.5, pingMs: 15.2 },
+  ]
+}
+
+export function demoSpeedRun(kind: string): SpeedRunResponse {
+  if (kind === 'lan') {
+    return { kind: 'lan', method: 'iperf3-loopback', downloadMbps: 2380.5, uploadMbps: 2310.2, server: '192.0.2.1' }
+  }
+  if (kind === 'proxy') {
+    return { kind: 'proxy', method: 'http-proxy', downloadMbps: 655.8, uploadMbps: 132.4, pingMs: 14.1 }
+  }
+  return { kind: 'wan', method: 'ookla', downloadMbps: 825.9, uploadMbps: 148.8, pingMs: 8.1, jitterMs: 1.2, server: 'Example HK' }
+}
+
+export function demoPing(target: string): PingToolResult {
+  return {
+    target,
+    transmitted: 4,
+    received: 4,
+    lossPct: 0,
+    avgMs: 9.8,
+    lines: [`PING ${target}`, '64 bytes from host: icmp_seq=1 time=9.5 ms', '4 packets transmitted, 4 received, 0% packet loss', 'rtt min/avg/max = 9.1/9.8/10.4 ms'],
+  }
+}
+
+export function demoTrace(target: string): TraceResult {
+  return {
+    target,
+    hops: [
+      { hop: 1, ip: '192.0.2.1' },
+      { hop: 2, ip: '198.51.100.1' },
+      { hop: 3, ip: '203.0.113.1' },
+    ],
+    lines: ['traceroute to example', ' 1  192.0.2.1  1.0 ms', ' 2  198.51.100.1  5.0 ms', ' 3  203.0.113.1  9.0 ms'],
+  }
+}
+
+export function demoDNS(name: string, type: string): DNSResult {
+  return { name, type, records: type === 'MX' ? ['10 mail.example.'] : ['192.0.2.10'] }
+}
+
+export function demoPort(target: string): PortResult {
+  return { target, open: true, connectMs: 1.8 }
+}
+
+export function demoCapture(iface: string): CaptureResult {
+  return { iface, lines: ['IP 192.0.2.10.53000 > 8.8.8.8.53: UDP, length 40'] }
+}
+
+export function demoConntrack(): ConntrackSummary {
+  return { total: 1180, byProto: { tcp: 820, udp: 340, other: 20 }, byState: { ESTABLISHED: 640, TIME_WAIT: 120, SYN_RECV: 6 } }
+}
+
 

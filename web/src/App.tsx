@@ -14,8 +14,9 @@ import Services from './pages/Services'
 import Settings from './pages/Settings'
 import Storage from './pages/Storage'
 import Timeline from './pages/Timeline'
+import Tools from './pages/Tools'
 
-type Tab = 'overview' | 'network' | 'clients' | 'proxy' | 'storage' | 'services' | 'hardware' | 'timeline' | 'audit' | 'settings'
+type Tab = 'overview' | 'network' | 'clients' | 'proxy' | 'storage' | 'services' | 'hardware' | 'timeline' | 'tools' | 'audit' | 'settings'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
@@ -26,6 +27,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'services', label: 'Services' },
   { id: 'hardware', label: 'Hardware' },
   { id: 'timeline', label: 'Timeline' },
+  { id: 'tools', label: 'Tools' },
   { id: 'audit', label: 'Audit' },
   { id: 'settings', label: 'Settings' },
 ]
@@ -116,6 +118,7 @@ function DashboardApp({ me, onLogout }: { me: AuthMe; onLogout: () => void }) {
               {tab === 'services' && <Services data={data} />}
               {tab === 'hardware' && <Hardware data={data} />}
               {tab === 'timeline' && <Timeline data={data} />}
+              {tab === 'tools' && <Tools data={data} />}
               {tab === 'audit' && <Audit data={data} />}
               {tab === 'settings' && <Settings data={data} />}
             </>

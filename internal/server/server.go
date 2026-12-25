@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"homelab-hud/internal/auth"
@@ -12,6 +13,7 @@ import (
 	"homelab-hud/internal/httpx"
 	"homelab-hud/internal/policy"
 	"homelab-hud/internal/registry"
+	"homelab-hud/internal/speedtest"
 	"homelab-hud/internal/store"
 	"homelab-hud/internal/txn"
 )
@@ -28,6 +30,7 @@ type Options struct {
 	Registry   *registry.Store
 	Txn        *txn.Manager
 	Policy     *policy.Manager
+	Speed      *speedtest.Manager
 }
 
 type Server struct {
@@ -43,6 +46,9 @@ type Server struct {
 	reg        *registry.Store
 	txnMgr     *txn.Manager
 	policyMgr  *policy.Manager
+	speed      *speedtest.Manager
+	toolMu     sync.Mutex
+	speedMu    sync.Mutex
 	mux        *http.ServeMux
 	apiMethods map[string]string
 }
@@ -60,6 +66,7 @@ func New(opts Options) *Server {
 		reg:        opts.Registry,
 		txnMgr:     opts.Txn,
 		policyMgr:  opts.Policy,
+		speed:      opts.Speed,
 	}
 	if s.logger == nil {
 		s.logger = slog.Default()
@@ -122,6 +129,16 @@ func New(opts Options) *Server {
 	mux.HandleFunc("GET /api/v1/transactions/pending", s.handlePending)
 	mux.HandleFunc("POST /api/v1/transactions/{id}/confirm", s.handleTxnConfirm)
 	mux.HandleFunc("POST /api/v1/transactions/{id}/cancel", s.handleTxnCancel)
+	mux.HandleFunc("POST /api/v1/speedtest/wan", s.handleSpeedtest("wan"))
+	mux.HandleFunc("POST /api/v1/speedtest/lan", s.handleSpeedtest("lan"))
+	mux.HandleFunc("POST /api/v1/speedtest/proxy", s.handleSpeedtest("proxy"))
+	mux.HandleFunc("GET /api/v1/speedtest/results", s.handleSpeedResults)
+	mux.HandleFunc("POST /api/v1/tools/ping", s.handlePingTool)
+	mux.HandleFunc("POST /api/v1/tools/traceroute", s.handleTracerouteTool)
+	mux.HandleFunc("POST /api/v1/tools/dns", s.handleDNSTool)
+	mux.HandleFunc("POST /api/v1/tools/port", s.handlePortTool)
+	mux.HandleFunc("POST /api/v1/tools/capture", s.handleCaptureTool)
+	mux.HandleFunc("GET /api/v1/tools/conntrack", s.handleConntrackTool)
 	mux.HandleFunc("POST /mcp", s.handleMCP)
 	mux.HandleFunc("GET /mcp", s.handleMCP)
 	mux.HandleFunc("GET /llms.txt", s.handleLLMsTxt)
@@ -163,6 +180,8 @@ func New(opts Options) *Server {
 		"/api/v1/system/restore":       "POST",
 		"/api/v1/rescue":               "GET, HEAD",
 		"/api/v1/transactions/pending": "GET, HEAD",
+		"/api/v1/speedtest/results":    "GET, HEAD",
+		"/api/v1/tools/conntrack":      "GET, HEAD",
 	}
 	return s
 }

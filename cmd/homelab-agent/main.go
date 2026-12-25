@@ -22,6 +22,7 @@ import (
 	"homelab-hud/internal/policy"
 	"homelab-hud/internal/registry"
 	"homelab-hud/internal/server"
+	"homelab-hud/internal/speedtest"
 	"homelab-hud/internal/store"
 	"homelab-hud/internal/txn"
 	"homelab-hud/internal/version"
@@ -160,6 +161,7 @@ func main() {
 		Registry:   registry.New(effectiveRegistryPath, registry.Options{}),
 		Txn:        txnMgr,
 		Policy:     policyMgr,
+		Speed:      speedtest.New(),
 	})
 
 	httpSrv := &http.Server{
