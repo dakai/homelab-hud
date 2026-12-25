@@ -8,7 +8,14 @@
 | **M3** | Auth lock (`auth.json`), sessions, scoped API tokens, audit log, MCP endpoint, service registry, `llms.txt`. | **done** |
 | **M4** | Safe writes: snapshot/validate/apply/confirm, guardian process, rescue listener, DHCP static hosts, mihomo mode/select, device policy table (pause/schedule/quota), Samba shares, service restart allowlist, WAN reconnect, backup/restore. | **done** |
 | **M5** | Speed tests (WAN, LAN, proxy), history; tools: ping, traceroute, DNS, port, conntrack, bounded capture. | **done** |
-| **M6** | Demo mode, optional zh translation, docs polish, hardening, rescue drill, packaging, live verification table. | next |
+| **M6** | Demo mode, accessibility/mobile pass, docs polish, hardening, rescue drill, packaging, live verification table. | **done** |
 
 Out of scope for v1: Wi-Fi AP control, Docker, Home Assistant, Bluetooth,
-UPnP, floor plan, public-internet exposure.
+UPnP, floor plan, public-internet exposure, zh translation (optional, not
+done — the UI is English-only).
+
+## Verification
+
+What was verified live on the target machine (as root, temp data dirs,
+machine state restored afterwards) is summarized in
+[VERIFICATION.md](VERIFICATION.md).

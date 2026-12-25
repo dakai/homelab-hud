@@ -62,7 +62,7 @@ disable a setting.
 | `listen` | no | `127.0.0.1:4180` | **must be loopback** (`127.0.0.1`, `localhost`, `::1`); port 1–65535 |
 | `staticDir` | no | — | absolute path to built web assets; `-static` flag overrides |
 | `dataDir` | no | `/var/lib/homelab-hud` | absolute path |
-| `rescuePort` | no | `4443` | 1–65535, must differ from the listen port (rescue listener arrives in M4) |
+| `rescuePort` | no | `4443` | 1–65535, must differ from the listen port (guardian rescue page binds `<lan.gateway>:<rescuePort>`) |
 | `allowedHosts` | no | loopback names added | hostnames/IPs accepted in the HTTP `Host` header; loopback is always allowed |
 | `lan.iface` | **yes** | — | LAN bridge/interface name |
 | `lan.cidr` | **yes** | — | IPv4 CIDR |

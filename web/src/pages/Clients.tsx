@@ -288,6 +288,7 @@ export default function Clients({ data }: { data: DashboardData }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter name, IP, MAC…"
+            aria-label="Filter clients"
             className="w-40 rounded-md border border-slate-700 bg-slate-950/60 px-2.5 py-1 text-xs text-slate-200 placeholder:text-slate-600 focus:border-sky-500 focus:outline-none sm:w-56"
           />
         }

@@ -3,6 +3,6 @@
 package version
 
 var (
-	Version = "0.5.0-m5"
+	Version = "0.6.0-m6"
 	Commit  = "dev"
 )

@@ -7,14 +7,16 @@ Target: Debian 13 (trixie) host with systemd. Run as root.
 ```sh
 sudo apt update
 sudo apt install -y golang-go nodejs npm caddy
-# optional, for later phases:
-sudo apt install -y smartmontools
+# recommended:
+sudo apt install -y smartmontools          # SMART data
+# optional, for the Tools page (diagnostics + speed tests):
+sudo apt install -y iputils-ping traceroute tcpdump iperf3 speedtest-cli
 ```
 
 Build and test on the machine (or on a workstation and copy `bin/` + `web/dist/`):
 
 ```sh
-make build      # builds web/dist and bin/homelab-agent
+make build      # builds web/dist, bin/homelab-agent and bin/homelab-guardian
 ./scripts/check.sh
 ```
 
@@ -39,10 +41,12 @@ The script installs:
 | Path | Content |
 | --- | --- |
 | `/usr/local/bin/homelab-agent` | binary |
+| `/usr/local/bin/homelab-guardian` | rollback watchdog + rescue page (if built) |
 | `/usr/share/homelab-hud/web/` | built SPA |
 | `/etc/homelab-hud/site.json` | config (600), only if absent |
 | `/var/lib/homelab-hud/` | data dir (700) |
-| `/etc/systemd/system/homelab-agent.service` | systemd unit |
+| `/etc/systemd/system/homelab-agent.service` | agent unit |
+| `/etc/systemd/system/homelab-guardian.service` | guardian unit (if built) |
 
 It validates the config, enables and starts the unit. Use `--no-start` to skip
 starting. Check:
@@ -81,7 +85,7 @@ sudo ./deploy/uninstall.sh          # keeps config + data
 sudo ./deploy/uninstall.sh --purge  # removes everything
 ```
 
-## Notes for M4
+## Post-install notes
 
 - Auth starts **locked** until a password exists. As root:
   `homelab-agent -config /etc/homelab-hud/site.json -set-password`, then
@@ -106,10 +110,17 @@ sudo ./deploy/uninstall.sh --purge  # removes everything
   write access to those paths — review `ReadWritePaths` in
   `deploy/systemd/homelab-agent.service` before enabling on a hardened host.
 - Collectors run as root (mihomo secret, SMART, conntrack, RAPL). The systemd
-  unit keeps the M0 hardening; capability bounding is tuned in M4.
+  unit keeps the hardening; capability bounding was tuned in M4.
+- The Tools tab runs `ping`, `traceroute`, `tcpdump` and `iperf3`/
+  `speedtest-cli` (or Ookla `speedtest`) when installed; each missing binary
+  is reported as a per-tool error, nothing else breaks. Diagnostics are
+  single-flight, time-boxed and audited; captures are preset-filtered and
+  capped at 50 packets / 10s.
+- `?demo=1` renders the whole UI with fictional data (no API calls), useful
+  for screenshots or checking a build without the agent.
 - History is stored in `<dataDir>/history.db` (mode 600, dir 700). Retention:
-  raw 1h, 1-minute 7d, 1-hour 90d, events 90d, audit 365d. `auth.json` and
-  `registry.json` also live in the data dir (mode 600).
+  raw 1h, 1-minute 7d, 1-hour 90d, events 90d, audit 365d, speedtests 365d.
+  `auth.json` and `registry.json` also live in the data dir (mode 600).
 - `go.mod` targets Go 1.26 (the pure-Go SQLite driver needs it). Debian's
   `golang-go` 1.24 package is fine: Go downloads the 1.26 toolchain
   automatically (`GOTOOLCHAIN=auto`). CI uses Go 1.26.

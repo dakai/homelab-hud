@@ -75,7 +75,13 @@ const BARS: Record<Tone, string> = {
 export function Bar({ value, tone = 'sky' }: { value: number; tone?: Tone }) {
   const pct = Math.max(0, Math.min(100, value))
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+    <div
+      role="progressbar"
+      aria-valuenow={Math.round(pct)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800"
+    >
       <div className={`h-full rounded-full ${BARS[tone]}`} style={{ width: `${pct}%` }} />
     </div>
   )
@@ -159,7 +165,7 @@ export function Legend({ items }: { items: { label: string; color: string; value
 export function ErrorsNote({ errors }: { errors?: { source: string; message: string }[] | null }) {
   if (!errors || errors.length === 0) return null
   return (
-    <div className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/5 px-2.5 py-1.5 text-[11px] text-amber-300/90">
+    <div role="status" className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/5 px-2.5 py-1.5 text-[11px] text-amber-300/90">
       {errors.map((e, i) => (
         <div key={`${e.source}-${i}`} className="break-words">
           <span className="font-mono">{e.source}</span>: {e.message}
@@ -174,7 +180,7 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 export function Th({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <th className={`px-2 py-1.5 text-left text-[11px] font-medium uppercase tracking-wider text-slate-500 ${className}`}>{children}</th>
+  return <th scope="col" className={`px-2 py-1.5 text-left text-[11px] font-medium uppercase tracking-wider text-slate-500 ${className}`}>{children}</th>
 }
 
 export function Td({ children, className = '' }: { children: ReactNode; className?: string }) {

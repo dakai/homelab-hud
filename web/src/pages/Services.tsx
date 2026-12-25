@@ -119,8 +119,8 @@ export default function Services({ data }: { data: DashboardData }) {
       </div>
 
       <Card title="Listening sockets" subtitle={`${listening.length} entries`}>
-        <div className="max-h-[26rem] overflow-y-auto">
-          <table className="w-full border-collapse">
+        <div className="max-h-[26rem] overflow-auto">
+          <table className="w-full min-w-[28rem] border-collapse">
             <thead>
               <tr>
                 <Th>Proto</Th>

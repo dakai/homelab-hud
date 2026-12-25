@@ -16,9 +16,10 @@ case "${1:-}" in
 esac
 
 systemctl disable --now homelab-agent.service 2>/dev/null || true
-rm -f /etc/systemd/system/homelab-agent.service
+systemctl disable --now homelab-guardian.service 2>/dev/null || true
+rm -f /etc/systemd/system/homelab-agent.service /etc/systemd/system/homelab-guardian.service
 systemctl daemon-reload
-rm -f /usr/local/bin/homelab-agent
+rm -f /usr/local/bin/homelab-agent /usr/local/bin/homelab-guardian
 rm -rf /usr/share/homelab-hud
 
 if [ "$PURGE" = 1 ]; then

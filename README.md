@@ -4,11 +4,11 @@ A local, read-mostly console for a Debian-based home router: WAN/LAN health,
 ports, clients, mihomo proxy, storage, services and hardware on one page.
 One Go binary + one React page, no cloud, no external database.
 
-> **Status: M5 (speed tests & tools).** Dashboard + history + auth + safe
-> writes from M2–M4, plus bounded diagnostics: WAN/LAN/proxy speed tests
-> with persistent history, and single-flight audited tools (ping,
-> traceroute, DNS lookup, TCP port check, conntrack summary, preset-filter
-> packet capture).
+> **Status: M6 (final).** Complete v1: live dashboard + history + auth +
+> safe writes + speed tests + diagnostics. See
+> [docs/ROADMAP.md](docs/ROADMAP.md) for the milestone list and
+> [docs/VERIFICATION.md](docs/VERIFICATION.md) for what was verified live
+> on the target machine.
 
 ## Layout
 
@@ -29,9 +29,9 @@ internal/server/       routes, overview, API handlers, SSE stream, static SPA se
 internal/sysx/         injectable command runner (for collectors)
 internal/version/      build identity
 web/                   React 19 + TypeScript + Vite + Tailwind 4 SPA
-web/src/pages/         Overview, Network, Clients, Proxy, Storage, Services, Hardware, Timeline, Settings
-deploy/                systemd unit, Caddyfile, install/uninstall, site example
-docs/                  config reference, install, security, roadmap
+web/src/pages/         Overview, Network, Clients, Proxy, Storage, Services, Hardware, Timeline, Tools, Audit, Settings
+deploy/                systemd units (agent + guardian), Caddyfile, install/uninstall, site example
+docs/                  config reference, install, security, roadmap, verification
 testdata/              sanitized fixtures (reserved ranges only)
 ```
 
@@ -101,7 +101,8 @@ sudo ./deploy/install.sh --config ./site.json
 ```
 
 See [docs/INSTALL.md](docs/INSTALL.md), [docs/SITE_CONFIG.md](docs/SITE_CONFIG.md),
-[docs/SECURITY.md](docs/SECURITY.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+[docs/SECURITY.md](docs/SECURITY.md), [docs/ROADMAP.md](docs/ROADMAP.md) and
+[docs/VERIFICATION.md](docs/VERIFICATION.md).
 
 ## Design rules
 
@@ -109,8 +110,9 @@ See [docs/INSTALL.md](docs/INSTALL.md), [docs/SITE_CONFIG.md](docs/SITE_CONFIG.m
   never in code. Tests use reserved values (`192.0.2.0/24`, `.example`, `02:` MACs).
 - Unmeasured values are `null`/`—`, never zero or a guess.
 - The agent listens on loopback only; HTTPS is terminated by Caddy.
-- No arbitrary command execution from the UI; later writes are fixed,
-  allowlisted transactions with snapshot + confirm + rollback.
+- No arbitrary command execution from the UI: writes are fixed, allowlisted
+  transactions with snapshot + confirm + rollback; diagnostics are bounded
+  and audited.
 - Clean-room implementation: no code or assets copied from other projects.
 
 ## License

@@ -45,9 +45,15 @@ function DashboardApp({ me, onLogout }: { me: AuthMe; onLogout: () => void }) {
 
   return (
     <div className="min-h-screen">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-sky-500 focus:px-3 focus:py-1.5 focus:text-sm focus:font-medium focus:text-slate-950"
+      >
+        Skip to content
+      </a>
       <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
         <header className="flex flex-wrap items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-emerald-400 text-lg font-bold text-slate-950">
+          <div aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-emerald-400 text-lg font-bold text-slate-950">
             H
           </div>
           <div className="min-w-0">
@@ -72,12 +78,13 @@ function DashboardApp({ me, onLogout }: { me: AuthMe; onLogout: () => void }) {
           </div>
         </header>
 
-        <nav className="mt-4 flex flex-wrap gap-1 border-b border-slate-800 pb-px">
+        <nav aria-label="Sections" className="mt-4 flex flex-wrap gap-1 border-b border-slate-800 pb-px">
           {TABS.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
+              aria-current={tab === t.id ? 'page' : undefined}
               className={`rounded-t-md px-3 py-2 text-sm transition-colors ${
                 tab === t.id
                   ? 'border-b-2 border-sky-400 text-sky-300'
@@ -105,7 +112,7 @@ function DashboardApp({ me, onLogout }: { me: AuthMe; onLogout: () => void }) {
 
         <PendingBanner onResolved={() => void data.refresh()} />
 
-        <main className="mt-5">
+        <main id="main" tabIndex={-1} className="mt-5 outline-none">
           {data.loading && !data.overview ? (
             <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-6 text-sm text-slate-400">Loading dashboard…</div>
           ) : (
@@ -180,14 +187,14 @@ function PendingBanner({ onResolved }: { onResolved: () => void }) {
   }
 
   return (
-    <div className="mt-4 rounded-lg border border-amber-500/50 bg-amber-500/10 px-4 py-3">
+    <div role="status" aria-live="polite" className="mt-4 rounded-lg border border-amber-500/50 bg-amber-500/10 px-4 py-3">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium text-amber-200">Change awaiting confirmation</div>
           <div className="truncate text-xs text-amber-200/80">
             {pending.description} · auto-rollback in {pending.secondsLeft}s if not confirmed
           </div>
-          {error && <div className="mt-1 break-words text-xs text-red-300">{error}</div>}
+          {error && <div role="alert" className="mt-1 break-words text-xs text-red-300">{error}</div>}
         </div>
         <button
           type="button"
@@ -266,7 +273,7 @@ function LoginScreen({ locked, onLogin }: { locked: boolean; onLogin: (me: AuthM
                 className="w-full rounded-md border border-slate-700 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none"
               />
             </div>
-            {error && <p className="break-words text-xs text-red-300">{error}</p>}
+            {error && <p role="alert" className="break-words text-xs text-red-300">{error}</p>}
             <button
               type="submit"
               disabled={busy}
@@ -302,7 +309,7 @@ export default function App() {
   if (loadError) {
     return (
       <div className="flex min-h-screen items-center justify-center px-4">
-        <div className="w-full max-w-sm rounded-2xl border border-red-500/40 bg-red-500/10 p-6 text-sm text-red-200">
+        <div role="alert" className="w-full max-w-sm rounded-2xl border border-red-500/40 bg-red-500/10 p-6 text-sm text-red-200">
           <div className="font-medium">Cannot reach the agent</div>
           <p className="mt-1 break-words text-xs text-red-200/80">{loadError}</p>
           <p className="mt-2 text-xs text-red-200/60">Check that homelab-agent is running on this host, then reload.</p>
