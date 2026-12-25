@@ -3,6 +3,7 @@ import type {
   APIToken,
   AuditEntry,
   AuthMe,
+  BackupInfo,
   ClientsResponse,
   HardwareSnapshot,
   Health,
@@ -10,10 +11,15 @@ import type {
   InterfaceHistory,
   NetworkSnapshot,
   Overview,
+  PendingTxn,
+  PolicyResponse,
   ProxySnapshot,
   RegistryEntry,
   RegistryResponse,
+  RescueStatus,
   ServicesSnapshot,
+  Share,
+  StaticHostEntry,
   StorageSnapshot,
   Telemetry,
   TimelineResponse,
@@ -140,3 +146,69 @@ export const upsertRegistry = (entry: RegistryEntry): Promise<{ entry: RegistryE
 
 export const deleteRegistry = (id: string): Promise<{ ok: boolean }> =>
   DEMO ? Promise.resolve({ ok: true }) : sendJSON('DELETE', `/api/v1/registry/${encodeURIComponent(id)}`)
+
+// --- safe writes (M4) --------------------------------------------------------
+
+export const fetchPending = (): Promise<{ pending: PendingTxn | null }> =>
+  DEMO ? Promise.resolve({ pending: null }) : getJSON('/api/v1/transactions/pending')
+
+export const confirmTxn = (id: string): Promise<{ ok: boolean }> =>
+  DEMO ? Promise.resolve({ ok: true }) : sendJSON('POST', `/api/v1/transactions/${encodeURIComponent(id)}/confirm`)
+
+export const cancelTxn = (id: string): Promise<{ ok: boolean }> =>
+  DEMO ? Promise.resolve({ ok: true }) : sendJSON('POST', `/api/v1/transactions/${encodeURIComponent(id)}/cancel`)
+
+export const fetchStaticHosts = (): Promise<{ path: string; hosts: StaticHostEntry[] }> =>
+  DEMO
+    ? Promise.resolve({ path: '/etc/NetworkManager/dnsmasq-shared.d/90-lan-hosts.conf', hosts: mock.demoStaticHosts() })
+    : getJSON('/api/v1/dhcp/static')
+
+export const putStaticHosts = (hosts: StaticHostEntry[]): Promise<{ ok: boolean }> =>
+  DEMO ? Promise.resolve({ ok: true }) : sendJSON('PUT', '/api/v1/dhcp/static', { hosts })
+
+export const proxySetMode = (mode: string): Promise<{ ok: boolean }> =>
+  DEMO ? Promise.resolve({ ok: true }) : sendJSON('PUT', '/api/v1/proxy/mode', { mode })
+
+export const proxySelect = (group: string, node: string): Promise<{ ok: boolean }> =>
+  DEMO ? Promise.resolve({ ok: true }) : sendJSON('PUT', '/api/v1/proxy/select', { group, node })
+
+export const fetchPolicy = (): Promise<PolicyResponse> =>
+  DEMO ? Promise.resolve(mock.demoPolicy()) : getJSON('/api/v1/policy')
+
+export const putPolicyDevice = (
+  mac: string,
+  patch: { paused?: boolean; schedule?: { days: number[]; start: string; end: string }[]; dailyQuotaBytes?: number },
+): Promise<{ ok: boolean }> =>
+  DEMO ? Promise.resolve({ ok: true }) : sendJSON('PUT', `/api/v1/policy/devices/${encodeURIComponent(mac)}`, patch)
+
+export const deletePolicyDevice = (mac: string): Promise<{ ok: boolean }> =>
+  DEMO ? Promise.resolve({ ok: true }) : sendJSON('DELETE', `/api/v1/policy/devices/${encodeURIComponent(mac)}`)
+
+export const liftAllPolicy = (): Promise<{ ok: boolean }> =>
+  DEMO ? Promise.resolve({ ok: true }) : sendJSON('POST', '/api/v1/policy/lift-all')
+
+export const putSambaShares = (shares: Share[]): Promise<{ ok: boolean }> =>
+  DEMO ? Promise.resolve({ ok: true }) : sendJSON('PUT', '/api/v1/samba/shares', { shares })
+
+export const restartService = (unit: string): Promise<{ unit: string; active: boolean }> =>
+  DEMO ? Promise.resolve({ unit, active: true }) : sendJSON('POST', `/api/v1/services/${encodeURIComponent(unit)}/restart`)
+
+export const wanReconnect = (): Promise<{ connection: string; up: boolean }> =>
+  DEMO ? Promise.resolve({ connection: 'wan', up: true }) : sendJSON('POST', '/api/v1/system/wan-reconnect')
+
+export const fetchBackups = (): Promise<{ backups: BackupInfo[] }> =>
+  DEMO ? Promise.resolve({ backups: mock.demoBackups() }) : getJSON('/api/v1/system/backups')
+
+export const createBackup = (): Promise<{ name: string }> =>
+  DEMO ? Promise.resolve({ name: 'backup-demo.tar.gz' }) : sendJSON('POST', '/api/v1/system/backups')
+
+export const deleteBackup = (name: string): Promise<{ ok: boolean }> =>
+  DEMO ? Promise.resolve({ ok: true }) : sendJSON('DELETE', `/api/v1/system/backups/${encodeURIComponent(name)}`)
+
+export const restoreBackup = (name: string): Promise<{ ok: boolean }> =>
+  DEMO ? Promise.resolve({ ok: true }) : sendJSON('POST', '/api/v1/system/restore', { backup: name })
+
+export const backupDownloadURL = (name: string) => `/api/v1/system/backups/${encodeURIComponent(name)}/download`
+
+export const fetchRescue = (): Promise<RescueStatus> =>
+  DEMO ? Promise.resolve(mock.demoRescue()) : getJSON('/api/v1/rescue')

@@ -81,7 +81,7 @@ sudo ./deploy/uninstall.sh          # keeps config + data
 sudo ./deploy/uninstall.sh --purge  # removes everything
 ```
 
-## Notes for M3
+## Notes for M4
 
 - Auth starts **locked** until a password exists. As root:
   `homelab-agent -config /etc/homelab-hud/site.json -set-password`, then
@@ -91,7 +91,20 @@ sudo ./deploy/uninstall.sh --purge  # removes everything
   UI (Settings → API tokens, password re-auth required).
 - `-auth-disable` is the explicit opt-out: the API opens on loopback only
   and `/mcp` stays closed. Prefer leaving auth enabled behind Caddy TLS.
-- The rescue listener (`rescuePort`) and write transactions arrive in M4.
+- `install.sh` also installs and enables `homelab-guardian.service` when
+  `bin/homelab-guardian` was built. The guardian watches
+  `<dataDir>/snapshots/pending.json`, rolls back unconfirmed transactions
+  after ~30s, and serves the rescue page on `<lan gateway>:<rescuePort>`
+  (self-signed TLS, LAN sources only). Run a rollback drill after install:
+  make a small change in the UI, wait 35s without confirming, confirm the
+  old state is back (see Audit).
+- Safe writes touch only: the static DHCP hosts file, mihomo runtime
+  mode/select (not persisted), `table inet homelab` (compiled to
+  `/run/homelab-hud/policy.nft`), the managed block in `/etc/samba/smb.conf`,
+  whitelisted service restarts, WAN reconnect via NetworkManager, and
+  backups under `<dataDir>/backups`. The agent systemd unit therefore needs
+  write access to those paths — review `ReadWritePaths` in
+  `deploy/systemd/homelab-agent.service` before enabling on a hardened host.
 - Collectors run as root (mihomo secret, SMART, conntrack, RAPL). The systemd
   unit keeps the M0 hardening; capability bounding is tuned in M4.
 - History is stored in `<dataDir>/history.db` (mode 600, dir 700). Retention:

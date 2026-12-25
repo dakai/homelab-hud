@@ -55,6 +55,9 @@ var KnownScopes = []string{
 	"registry:write",
 	"proxy:write",
 	"policy:write",
+	"dhcp:write",
+	"samba:write",
+	"system:write",
 	"admin",
 }
 
@@ -466,7 +469,7 @@ func (m *Manager) SessionPrincipal(id string) *Principal {
 	return &Principal{
 		Kind:   "session",
 		Name:   "web session",
-		Scopes: []string{"read", "audit:read", "registry:write", "proxy:write", "policy:write", "tokens:write"},
+		Scopes: []string{"read", "audit:read", "registry:write", "proxy:write", "policy:write", "dhcp:write", "samba:write", "system:write", "tokens:write"},
 		CSRF:   s.csrf,
 	}
 }

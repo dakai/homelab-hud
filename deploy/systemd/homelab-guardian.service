@@ -1,0 +1,28 @@
+[Unit]
+Description=homelab-hud guardian (write rollback + rescue page)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/homelab-guardian -data /var/lib/homelab-hud -site /etc/homelab-hud/site.json
+Restart=always
+RestartSec=2
+User=root
+MemoryMax=32M
+CPUQuota=5%
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ReadWritePaths=-/var/lib/homelab-hud -/run/homelab-hud
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

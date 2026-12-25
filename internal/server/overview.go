@@ -154,7 +154,7 @@ func defaultModules() []moduleStatus {
 		{ID: "services", Name: "Services", Status: "ok", Note: "M1: systemd, sockets, tailscale"},
 		{ID: "hardware", Name: "Hardware", Status: "ok", Note: "M1: hwmon, cpufreq, RAPL"},
 		{ID: "vnstat", Name: "Traffic history", Status: "ok", Note: "M1: vnstat --json read"},
-		{ID: "policy", Name: "Device policy", Status: "not_implemented", Note: "M4"},
+		{ID: "policy", Name: "Device policy", Status: "ok", Note: "M4: pause/schedule/quota via table inet homelab"},
 		{ID: "speed", Name: "Speed tests", Status: "not_implemented", Note: "M5"},
 		{ID: "auth", Name: "Auth & tokens", Status: "ok", Note: "M3: auth.json lock, sessions, scoped tokens, audit"},
 		{ID: "mcp", Name: "MCP", Status: "ok", Note: "M3: stateless /mcp + /llms.txt"},

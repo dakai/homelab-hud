@@ -52,6 +52,9 @@ done
 
 install -d -m 0755 /usr/local/bin /usr/share/homelab-hud
 install -m 0755 "$BIN" /usr/local/bin/homelab-agent
+if [ -x bin/homelab-guardian ]; then
+  install -m 0755 bin/homelab-guardian /usr/local/bin/homelab-guardian
+fi
 
 rm -rf /usr/share/homelab-hud/web
 install -d -m 0755 /usr/share/homelab-hud/web
@@ -71,10 +74,16 @@ echo "validating config..."
 /usr/local/bin/homelab-agent -config /etc/homelab-hud/site.json -check
 
 install -m 0644 deploy/systemd/homelab-agent.service /etc/systemd/system/homelab-agent.service
+if [ -f deploy/systemd/homelab-guardian.service ]; then
+  install -m 0644 deploy/systemd/homelab-guardian.service /etc/systemd/system/homelab-guardian.service
+fi
 systemctl daemon-reload
 
 if [ "$NO_START" = 0 ]; then
   systemctl enable --now homelab-agent.service
+  if [ -f /etc/systemd/system/homelab-guardian.service ]; then
+    systemctl enable --now homelab-guardian.service || true
+  fi
   systemctl --no-pager --full status homelab-agent.service | sed -n '1,12p' || true
 fi
 

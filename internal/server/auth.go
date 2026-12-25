@@ -91,6 +91,35 @@ func requiredScope(r *http.Request) string {
 			return "registry:write"
 		}
 		return "read"
+	case strings.HasPrefix(path, "/api/v1/dhcp/"):
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			return "dhcp:write"
+		}
+		return "read"
+	case path == "/api/v1/proxy/mode" || path == "/api/v1/proxy/select":
+		return "proxy:write"
+	case strings.HasPrefix(path, "/api/v1/policy"):
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			return "policy:write"
+		}
+		return "read"
+	case strings.HasPrefix(path, "/api/v1/samba"):
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			return "samba:write"
+		}
+		return "read"
+	case strings.HasPrefix(path, "/api/v1/transactions/"):
+		return "" // handler checks the pending transaction's own scope
+	case strings.HasPrefix(path, "/api/v1/system/"):
+		if strings.HasSuffix(path, "/download") {
+			return "system:write"
+		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			return "system:write"
+		}
+		return "read"
+	case strings.HasPrefix(path, "/api/v1/services/") && strings.HasSuffix(path, "/restart"):
+		return "system:write"
 	case strings.HasPrefix(path, "/api/v1/tokens"),
 		path == "/api/v1/auth/logout",
 		path == "/mcp":
@@ -290,7 +319,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	_ = p
 	httpx.WriteJSON(w, http.StatusOK, authMeResponse{
 		Enabled: true, Authenticated: true, Kind: "session", Name: "web session",
-		Scopes: []string{"read", "audit:read", "registry:write", "proxy:write", "policy:write", "tokens:write"},
+		Scopes: []string{"read", "audit:read", "registry:write", "proxy:write", "policy:write", "dhcp:write", "samba:write", "system:write", "tokens:write"},
 		CSRF:   csrf,
 	})
 }

@@ -139,6 +139,7 @@ export type ProxyGroup = {
   type: string
   now?: string
   count: number
+  members?: string[]
 }
 
 export type ProxyConnectionSummary = {
@@ -518,4 +519,61 @@ export type RegistryResponse = {
   entries: RegistryEntry[]
   error?: string
 }
+
+export type PendingTxn = {
+  id: string
+  kind: string
+  description: string
+  scope?: string
+  createdAt: string
+  deadline: string
+  secondsLeft: number
+  autoConfirm: boolean
+  files: number
+}
+
+export type StaticHostEntry = {
+  mac: string
+  ip: string
+  name?: string
+}
+
+export type PolicyDeviceView = {
+  mac: string
+  name?: string
+  ips?: string[]
+  paused: boolean
+  scheduleActive: boolean
+  quotaBlocked: boolean
+  effectivePaused: boolean
+  dailyQuotaBytes: number
+  todayUsedBytes: number
+  schedule: ScheduleWindow[]
+}
+
+export type ScheduleWindow = {
+  days: number[]
+  start: string
+  end: string
+}
+
+export type PolicyResponse = {
+  devices: PolicyDeviceView[]
+  table: string
+  tableExists: boolean
+}
+
+export type BackupInfo = {
+  name: string
+  sizeBytes: number
+  createdAt: string
+}
+
+export type RescueStatus = {
+  port: number
+  pending: PendingTxn | null
+  guardian?: string
+  policyTableExists?: boolean
+}
+
 

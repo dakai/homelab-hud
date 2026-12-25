@@ -19,9 +19,11 @@ import (
 	"homelab-hud/internal/collect"
 	"homelab-hud/internal/config"
 	"homelab-hud/internal/history"
+	"homelab-hud/internal/policy"
 	"homelab-hud/internal/registry"
 	"homelab-hud/internal/server"
 	"homelab-hud/internal/store"
+	"homelab-hud/internal/txn"
 	"homelab-hud/internal/version"
 )
 
@@ -56,6 +58,10 @@ func main() {
 	if *showVersion {
 		fmt.Printf("homelab-agent %s (%s)\n", version.Version, version.Commit)
 		return
+	}
+	// Absolute config path: backup/restore targets must be absolute.
+	if abs, err := filepath.Abs(*configPath); err == nil {
+		*configPath = abs
 	}
 
 	site, err := config.Load(*configPath)
@@ -124,14 +130,36 @@ func main() {
 	}
 	defer func() { _ = st.Close() }()
 
+	// Safe-write transaction engine: targets are confined to these roots.
+	txnRoots := []string{
+		"/etc/samba",
+		"/etc/homelab-hud",
+		"/run/homelab-hud",
+		site.DataDir,
+	}
+	if p := site.LAN.DHCP.StaticHostsFile; p != "" {
+		txnRoots = append(txnRoots, filepath.Dir(p))
+	}
+	if *configPath != "" {
+		txnRoots = append(txnRoots, filepath.Dir(*configPath))
+	}
+	if err := os.MkdirAll("/run/homelab-hud", 0o755); err != nil {
+		logger.Warn("cannot create /run/homelab-hud", "err", err)
+	}
+	txnMgr := txn.New(site.DataDir, txnRoots, txn.Options{})
+	policyMgr := policy.New(site, mgr, st, txnMgr, policy.Options{})
+
 	srv := server.New(server.Options{
-		Site:      site,
-		StaticDir: static,
-		Logger:    logger,
-		Collector: mgr,
-		Store:     st,
-		Auth:      authMgr,
-		Registry:  registry.New(effectiveRegistryPath, registry.Options{}),
+		Site:       site,
+		StaticDir:  static,
+		ConfigPath: *configPath,
+		Logger:     logger,
+		Collector:  mgr,
+		Store:      st,
+		Auth:       authMgr,
+		Registry:   registry.New(effectiveRegistryPath, registry.Options{}),
+		Txn:        txnMgr,
+		Policy:     policyMgr,
 	})
 
 	httpSrv := &http.Server{
@@ -148,6 +176,21 @@ func main() {
 	go mgr.Warm(ctx)
 	rec := history.New(mgr, st, logger)
 	go rec.Run(ctx)
+
+	// Device-policy ticker: quota counters + schedule evaluation every 30s.
+	go func() {
+		ticker := time.NewTicker(30 * time.Second)
+		defer ticker.Stop()
+		policyMgr.Tick(ctx)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				policyMgr.Tick(ctx)
+			}
+		}
+	}()
 
 	authMode := "enabled"
 	if authMgr.Disabled() {

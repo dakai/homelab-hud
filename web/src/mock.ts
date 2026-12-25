@@ -2,6 +2,7 @@ import type {
   APIToken,
   AuditEntry,
   AuthMe,
+  BackupInfo,
   ClientsResponse,
   Client,
   HardwareSnapshot,
@@ -10,9 +11,12 @@ import type {
   InterfaceHistory,
   NetworkSnapshot,
   Overview,
+  PolicyResponse,
   ProxySnapshot,
   RegistryEntry,
+  RescueStatus,
   ServicesSnapshot,
+  StaticHostEntry,
   StorageSnapshot,
   Telemetry,
   TimelineResponse,
@@ -153,9 +157,9 @@ export function demoProxy(): ProxySnapshot {
     mixedPort: 7890,
     tunEnabled: true,
     groups: [
-      { name: 'GLOBAL', type: 'Selector', now: 'DIRECT', count: 6 },
-      { name: 'PROXY', type: 'Fallback', now: 'node-a', count: 3 },
-      { name: 'PROXY-JP', type: 'Fallback', now: 'node-b', count: 2 },
+      { name: 'GLOBAL', type: 'Selector', now: 'DIRECT', count: 6, members: ['DIRECT', 'PROXY', 'PROXY-JP'] },
+      { name: 'PROXY', type: 'Selector', now: 'node-a', count: 3, members: ['node-a', 'node-b', 'DIRECT'] },
+      { name: 'PROXY-JP', type: 'Selector', now: 'node-b', count: 2, members: ['node-b', 'node-c'] },
     ],
     nodeCount: 5,
     ruleCount: 131,
@@ -320,7 +324,7 @@ export function demoAuthMe(): AuthMe {
     authenticated: true,
     kind: 'session',
     name: 'web session',
-    scopes: ['read', 'audit:read', 'registry:write', 'proxy:write', 'policy:write', 'tokens:write'],
+    scopes: ['read', 'audit:read', 'registry:write', 'proxy:write', 'policy:write', 'dhcp:write', 'samba:write', 'system:write', 'tokens:write'],
     csrf: 'demo-csrf-token',
   }
 }
@@ -385,3 +389,54 @@ export function demoRegistry(): RegistryEntry[] {
     },
   ]
 }
+
+export function demoStaticHosts(): StaticHostEntry[] {
+  return [
+    { mac: '02:00:5e:00:00:01', ip: '192.0.2.101', name: 'laptop' },
+    { mac: '02:00:5e:00:00:02', ip: '192.0.2.102', name: 'phone' },
+  ]
+}
+
+export function demoPolicy(): PolicyResponse {
+  return {
+    table: 'homelab',
+    tableExists: true,
+    devices: [
+      {
+        mac: '02:00:5e:00:00:01',
+        name: 'laptop',
+        ips: ['192.0.2.101'],
+        paused: false,
+        scheduleActive: false,
+        quotaBlocked: false,
+        effectivePaused: false,
+        dailyQuotaBytes: 0,
+        todayUsedBytes: 0,
+        schedule: [],
+      },
+      {
+        mac: '02:00:5e:00:00:02',
+        name: 'phone',
+        ips: ['192.0.2.102'],
+        paused: true,
+        scheduleActive: false,
+        quotaBlocked: false,
+        effectivePaused: true,
+        dailyQuotaBytes: 536870912,
+        todayUsedBytes: 104857600,
+        schedule: [{ days: [1, 2, 3, 4, 5], start: '22:00', end: '07:00' }],
+      },
+    ],
+  }
+}
+
+export function demoBackups(): BackupInfo[] {
+  return [
+    { name: 'backup-20261225-120000.tar.gz', sizeBytes: 1048576, createdAt: new Date().toISOString() },
+  ]
+}
+
+export function demoRescue(): RescueStatus {
+  return { port: 4443, pending: null, guardian: 'active', policyTableExists: true }
+}
+

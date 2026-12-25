@@ -4,22 +4,27 @@ A local, read-mostly console for a Debian-based home router: WAN/LAN health,
 ports, clients, mihomo proxy, storage, services and hardware on one page.
 One Go binary + one React page, no cloud, no external database.
 
-> **Status: M3 (auth + AI access).** Dashboard + history from M2, plus the
-> auth lock (`auth.json`): argon2id password, HttpOnly sessions, scoped API
-> tokens, CSRF on cookie writes, login rate limiting, an audit log, a
-> read-only stateless MCP endpoint at `/mcp`, `/llms.txt`, and the host
-> service registry. System write paths still arrive in M4.
+> **Status: M4 (safe writes).** Dashboard + history + auth from M2/M3, plus
+> transactional writes: snapshot → validate → apply → probe → confirm (30s
+> window), automatic rollback by the separate `homelab-guardian` process and
+> a LAN-only rescue page on the configured rescue port. Covered: static DHCP
+> hosts, mihomo mode/select (runtime), device policy (pause/schedule/daily
+> quota in `table inet homelab`), Samba shares, allowlisted service restart,
+> WAN reconnect, and backup/restore.
 
 ## Layout
 
 ```
 cmd/homelab-agent/     agent entry point
+cmd/homelab-guardian/  rollback watchdog + LAN rescue page (separate binary)
 internal/config/       site.json loader + validation (no topology in code)
 internal/auth/         auth.json lock, argon2id password, sessions, scoped tokens, login limiter
 internal/registry/     host service registry (registry.json)
 internal/collect/      read-only collectors (network, clients, proxy, storage, services, hardware, wan, vnstat)
 internal/history/      recorder: samples + event diffs (WAN, iface, proxy, clients)
-internal/store/        SQLite history, rollups, retention, event timeline
+internal/store/        SQLite history, rollups, retention, event timeline, audit, policy state
+internal/txn/          safe-write transactions (snapshot/validate/apply/probe/confirm, rollback)
+internal/policy/       device policy compiler + ticker (table inet homelab)
 internal/httpx/        JSON helpers, security headers, host guard, logging
 internal/server/       routes, overview, API handlers, SSE stream, static SPA serving
 internal/sysx/         injectable command runner (for collectors)
@@ -42,6 +47,7 @@ testdata/              sanitized fixtures (reserved ranges only)
 - `GET /api/v1/health` (public)
 - Auth (scope `read` unless noted): `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `GET/POST /api/v1/tokens` + `DELETE /api/v1/tokens/{id}` (web session, re-auth to create), `GET /api/v1/audit` (scope `audit:read`), `GET/POST /api/v1/registry` + `DELETE /api/v1/registry/{id}` (writes need `registry:write`)
 - AI: `POST /mcp` (stateless JSON-RPC tools, read-only), `GET /llms.txt`
+- Safe writes (all transactional, scope noted): `GET/PUT /api/v1/dhcp/static` (`dhcp:write`), `PUT /api/v1/proxy/mode` + `PUT /api/v1/proxy/select` (`proxy:write`), `GET /api/v1/policy` + `PUT/DELETE /api/v1/policy/devices/{mac}` + `POST /api/v1/policy/lift-all` (`policy:write`), `PUT /api/v1/samba/shares` (`samba:write`), `POST /api/v1/services/{unit}/restart` + `POST /api/v1/system/wan-reconnect` + backup create/list/download/delete + `POST /api/v1/system/restore` (`system:write`), `GET /api/v1/rescue`, `GET /api/v1/transactions/pending` + `POST /api/v1/transactions/{id}/confirm|cancel`
 
 ## Auth quick start
 
@@ -56,7 +62,7 @@ password. As root on the host:
 ```
 
 Token scopes: `read`, `mcp`, `audit:read`, `registry:write`, `proxy:write`,
-`policy:write`, `admin`. Raw tokens are shown once; only SHA-256 hashes are
+`policy:write`, `dhcp:write`, `samba:write`, `system:write`, `admin`. Raw tokens are shown once; only SHA-256 hashes are
 stored.
 
 ## Quick start (development)

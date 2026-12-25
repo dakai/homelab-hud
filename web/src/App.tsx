@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { DEMO, fetchAuthMe, login as apiLogin, logout as apiLogout, setCSRFToken } from './api'
+import { DEMO, cancelTxn, confirmTxn, fetchAuthMe, fetchPending, login as apiLogin, logout as apiLogout, setCSRFToken } from './api'
 import { Badge, type Tone } from './components/ui'
 import { fmtDuration, show } from './format'
 import { useDashboard } from './hooks/useDashboard'
-import type { AuthMe } from './types'
+import type { AuthMe, PendingTxn } from './types'
 import Audit from './pages/Audit'
 import Clients from './pages/Clients'
 import Hardware from './pages/Hardware'
@@ -101,6 +101,8 @@ function DashboardApp({ me, onLogout }: { me: AuthMe; onLogout: () => void }) {
           </div>
         )}
 
+        <PendingBanner onResolved={() => void data.refresh()} />
+
         <main className="mt-5">
           {data.loading && !data.overview ? (
             <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-6 text-sm text-slate-400">Loading dashboard…</div>
@@ -129,6 +131,77 @@ function DashboardApp({ me, onLogout }: { me: AuthMe; onLogout: () => void }) {
             {fmtDuration(data.health?.uptimeSeconds)} · {show(data.overview?.config.timezone)}
           </span>
         </footer>
+      </div>
+    </div>
+  )
+}
+
+function PendingBanner({ onResolved }: { onResolved: () => void }) {
+  const [pending, setPending] = useState<PendingTxn | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    const poll = () => {
+      fetchPending()
+        .then((r) => {
+          if (!cancelled) setPending(r.pending)
+        })
+        .catch(() => {
+          if (!cancelled) setPending(null)
+        })
+    }
+    poll()
+    const timer = window.setInterval(poll, 2000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [])
+
+  if (!pending) return null
+
+  const act = async (fn: (id: string) => Promise<unknown>) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await fn(pending.id)
+      setPending(null)
+      onResolved()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mt-4 rounded-lg border border-amber-500/50 bg-amber-500/10 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-medium text-amber-200">Change awaiting confirmation</div>
+          <div className="truncate text-xs text-amber-200/80">
+            {pending.description} · auto-rollback in {pending.secondsLeft}s if not confirmed
+          </div>
+          {error && <div className="mt-1 break-words text-xs text-red-300">{error}</div>}
+        </div>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void act(confirmTxn)}
+          className="rounded-md bg-emerald-500/25 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-500/35 disabled:opacity-50"
+        >
+          Confirm change
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void act(cancelTxn)}
+          className="rounded-md bg-red-500/20 px-3 py-1.5 text-xs font-medium text-red-100 hover:bg-red-500/30 disabled:opacity-50"
+        >
+          Cancel &amp; restore
+        </button>
       </div>
     </div>
   )

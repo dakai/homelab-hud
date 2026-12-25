@@ -13,10 +13,11 @@ import (
 )
 
 type ProxyGroup struct {
-	Name  string `json:"name"`
-	Type  string `json:"type"`
-	Now   string `json:"now,omitempty"`
-	Count int    `json:"count"`
+	Name    string   `json:"name"`
+	Type    string   `json:"type"`
+	Now     string   `json:"now,omitempty"`
+	Count   int      `json:"count"`
+	Members []string `json:"members,omitempty"`
 }
 
 type ProxyConnectionSummary struct {
@@ -111,7 +112,11 @@ func (m *Manager) Proxy(ctx context.Context) ProxySnapshot {
 		}
 		for name, p := range proxies {
 			if len(p.All) > 0 {
-				snap.Groups = append(snap.Groups, ProxyGroup{Name: name, Type: p.Type, Now: p.Now, Count: len(p.All)})
+				members := p.All
+				if len(members) > 1000 {
+					members = members[:1000]
+				}
+				snap.Groups = append(snap.Groups, ProxyGroup{Name: name, Type: p.Type, Now: p.Now, Count: len(p.All), Members: members})
 			} else {
 				snap.NodeCount++
 			}

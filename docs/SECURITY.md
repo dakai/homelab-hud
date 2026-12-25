@@ -1,7 +1,8 @@
 # Security
 
-**Status: M3.** The auth lock is implemented (see below). Keep the agent on
-loopback behind the TLS reverse proxy; never expose it to the WAN.
+**Status: M4.** The auth lock and transactional safe writes are implemented
+(see below). Keep the agent on loopback behind the TLS reverse proxy; never
+expose it to the WAN.
 
 ## Current design
 
@@ -37,14 +38,27 @@ loopback behind the TLS reverse proxy; never expose it to the WAN.
   tool calls are appended to the `audit` table (365-day retention) with
   actor, action, target, source IP and result — never secrets.
 
-## Known limits (M3)
+## Known limits (M4)
 
 - One shared password (no per-user accounts). Anyone with a session is a
   full web administrator except that token creation needs re-authentication.
-- No rescue listener or system write path yet (M4). The only writes are
-  registry/token management and audit rows.
-- Samba share and `/mnt/HDD` permissions are outside this project; review
-  them separately.
+- Writes are confined to the allowlist (DHCP static hosts, mihomo runtime
+  mode/select, device policy table, Samba managed block, whitelisted
+  service restarts, WAN reconnect, backup/restore). PPPoE profile, bridge,
+  base nftables, SSH and Tailscale state are never touched.
+- Every file write runs snapshot → validate → apply → probe → confirm with
+  a 30s window; `homelab-guardian` rolls back unconfirmed changes even if
+  the agent dies. The rescue page (LAN gateway, rescue port, self-signed
+  TLS) is reachable from the LAN without login by design — it only offers
+  cancel/restore, lift-all-blocks, agent restart and reboot, and rejects
+  non-LAN sources. Keep the LAN trusted.
+- Device policy pauses by source IP (lease-based). IPv6-only devices,
+  static-IP devices and MAC spoofing can evade it; quotas count forwarded
+  bytes from nft counters and reset on recompile boundaries within a tick.
+- Backups exclude the mihomo config (it carries the controller secret);
+  restore does not overwrite history.db.
+- Samba share path permissions and `/mnt/HDD` mode are outside this
+  project; review them separately.
 
 ## Reporting
 

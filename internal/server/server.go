@@ -10,24 +10,30 @@ import (
 	"homelab-hud/internal/collect"
 	"homelab-hud/internal/config"
 	"homelab-hud/internal/httpx"
+	"homelab-hud/internal/policy"
 	"homelab-hud/internal/registry"
 	"homelab-hud/internal/store"
+	"homelab-hud/internal/txn"
 )
 
 type Options struct {
-	Site      *config.Site
-	StaticDir string
-	Logger    *slog.Logger
-	Now       func() time.Time
-	Collector *collect.Manager
-	Store     *store.Store
-	Auth      *auth.Manager
-	Registry  *registry.Store
+	Site       *config.Site
+	StaticDir  string
+	ConfigPath string
+	Logger     *slog.Logger
+	Now        func() time.Time
+	Collector  *collect.Manager
+	Store      *store.Store
+	Auth       *auth.Manager
+	Registry   *registry.Store
+	Txn        *txn.Manager
+	Policy     *policy.Manager
 }
 
 type Server struct {
 	site       *config.Site
 	staticDir  string
+	configPath string
 	logger     *slog.Logger
 	started    time.Time
 	now        func() time.Time
@@ -35,20 +41,25 @@ type Server struct {
 	st         *store.Store
 	auth       *auth.Manager
 	reg        *registry.Store
+	txnMgr     *txn.Manager
+	policyMgr  *policy.Manager
 	mux        *http.ServeMux
 	apiMethods map[string]string
 }
 
 func New(opts Options) *Server {
 	s := &Server{
-		site:      opts.Site,
-		staticDir: opts.StaticDir,
-		logger:    opts.Logger,
-		now:       opts.Now,
-		col:       opts.Collector,
-		st:        opts.Store,
-		auth:      opts.Auth,
-		reg:       opts.Registry,
+		site:       opts.Site,
+		staticDir:  opts.StaticDir,
+		configPath: opts.ConfigPath,
+		logger:     opts.Logger,
+		now:        opts.Now,
+		col:        opts.Collector,
+		st:         opts.Store,
+		auth:       opts.Auth,
+		reg:        opts.Registry,
+		txnMgr:     opts.Txn,
+		policyMgr:  opts.Policy,
 	}
 	if s.logger == nil {
 		s.logger = slog.Default()
@@ -90,6 +101,27 @@ func New(opts Options) *Server {
 	mux.HandleFunc("POST /api/v1/registry", s.handleUpsertRegistry)
 	mux.HandleFunc("PUT /api/v1/registry/{id}", s.handleUpsertRegistryPath)
 	mux.HandleFunc("DELETE /api/v1/registry/{id}", s.handleDeleteRegistry)
+	mux.HandleFunc("GET /api/v1/dhcp/static", s.handleDHCPStaticGet)
+	mux.HandleFunc("PUT /api/v1/dhcp/static", s.handleDHCPStaticPut)
+	mux.HandleFunc("PUT /api/v1/proxy/mode", s.handleProxyMode)
+	mux.HandleFunc("PUT /api/v1/proxy/select", s.handleProxySelect)
+	mux.HandleFunc("GET /api/v1/policy", s.handlePolicyGet)
+	mux.HandleFunc("PUT /api/v1/policy/devices/{mac}", s.handlePolicyPut)
+	mux.HandleFunc("DELETE /api/v1/policy/devices/{mac}", s.handlePolicyDelete)
+	mux.HandleFunc("POST /api/v1/policy/lift-all", s.handlePolicyLiftAll)
+	mux.HandleFunc("GET /api/v1/samba/shares", s.handleSambaSharesGet)
+	mux.HandleFunc("PUT /api/v1/samba/shares", s.handleSambaSharesPut)
+	mux.HandleFunc("POST /api/v1/services/{unit}/restart", s.handleServiceRestart)
+	mux.HandleFunc("POST /api/v1/system/wan-reconnect", s.handleWANReconnect)
+	mux.HandleFunc("GET /api/v1/system/backups", s.handleListBackups)
+	mux.HandleFunc("POST /api/v1/system/backups", s.handleCreateBackup)
+	mux.HandleFunc("GET /api/v1/system/backups/{name}/download", s.handleDownloadBackup)
+	mux.HandleFunc("DELETE /api/v1/system/backups/{name}", s.handleDeleteBackup)
+	mux.HandleFunc("POST /api/v1/system/restore", s.handleRestoreBackup)
+	mux.HandleFunc("GET /api/v1/rescue", s.handleRescueStatus)
+	mux.HandleFunc("GET /api/v1/transactions/pending", s.handlePending)
+	mux.HandleFunc("POST /api/v1/transactions/{id}/confirm", s.handleTxnConfirm)
+	mux.HandleFunc("POST /api/v1/transactions/{id}/cancel", s.handleTxnCancel)
 	mux.HandleFunc("POST /mcp", s.handleMCP)
 	mux.HandleFunc("GET /mcp", s.handleMCP)
 	mux.HandleFunc("GET /llms.txt", s.handleLLMsTxt)
@@ -99,27 +131,38 @@ func New(opts Options) *Server {
 	mux.HandleFunc("/", s.handleStatic)
 	s.mux = mux
 	s.apiMethods = map[string]string{
-		"/api/v1/health":             "GET, HEAD",
-		"/api/v1/overview":           "GET, HEAD",
-		"/api/v1/network":            "GET, HEAD",
-		"/api/v1/clients":            "GET, HEAD",
-		"/api/v1/proxy":              "GET, HEAD",
-		"/api/v1/storage":            "GET, HEAD",
-		"/api/v1/services":           "GET, HEAD",
-		"/api/v1/hardware":           "GET, HEAD",
-		"/api/v1/wan":                "GET, HEAD",
-		"/api/v1/vnstat":             "GET, HEAD",
-		"/api/v1/telemetry":          "GET, HEAD",
-		"/api/v1/timeline":           "GET, HEAD",
-		"/api/v1/history/interfaces": "GET, HEAD",
-		"/api/v1/history/host":       "GET, HEAD",
-		"/api/v1/stream":             "GET, HEAD",
-		"/api/v1/auth/me":            "GET, HEAD",
-		"/api/v1/auth/login":         "POST",
-		"/api/v1/auth/logout":        "POST",
-		"/api/v1/tokens":             "GET, POST",
-		"/api/v1/audit":              "GET, HEAD",
-		"/api/v1/registry":           "GET, POST",
+		"/api/v1/health":               "GET, HEAD",
+		"/api/v1/overview":             "GET, HEAD",
+		"/api/v1/network":              "GET, HEAD",
+		"/api/v1/clients":              "GET, HEAD",
+		"/api/v1/proxy":                "GET, HEAD",
+		"/api/v1/storage":              "GET, HEAD",
+		"/api/v1/services":             "GET, HEAD",
+		"/api/v1/hardware":             "GET, HEAD",
+		"/api/v1/wan":                  "GET, HEAD",
+		"/api/v1/vnstat":               "GET, HEAD",
+		"/api/v1/telemetry":            "GET, HEAD",
+		"/api/v1/timeline":             "GET, HEAD",
+		"/api/v1/history/interfaces":   "GET, HEAD",
+		"/api/v1/history/host":         "GET, HEAD",
+		"/api/v1/stream":               "GET, HEAD",
+		"/api/v1/auth/me":              "GET, HEAD",
+		"/api/v1/auth/login":           "POST",
+		"/api/v1/auth/logout":          "POST",
+		"/api/v1/tokens":               "GET, POST",
+		"/api/v1/audit":                "GET, HEAD",
+		"/api/v1/registry":             "GET, POST",
+		"/api/v1/dhcp/static":          "GET, PUT",
+		"/api/v1/proxy/mode":           "PUT",
+		"/api/v1/proxy/select":         "PUT",
+		"/api/v1/policy":               "GET, HEAD",
+		"/api/v1/policy/lift-all":      "POST",
+		"/api/v1/samba/shares":         "GET, PUT",
+		"/api/v1/system/wan-reconnect": "POST",
+		"/api/v1/system/backups":       "GET, POST",
+		"/api/v1/system/restore":       "POST",
+		"/api/v1/rescue":               "GET, HEAD",
+		"/api/v1/transactions/pending": "GET, HEAD",
 	}
 	return s
 }

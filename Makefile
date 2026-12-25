@@ -1,11 +1,12 @@
 SHELL := /usr/bin/env bash
-VERSION ?= 0.3.0-m3
+VERSION ?= 0.4.0-m4
 
 .PHONY: build web vet test check run clean
 
 build: web
 	mkdir -p bin
 	go build -trimpath -ldflags "-s -w -X homelab-hud/internal/version.Version=$(VERSION)" -o bin/homelab-agent ./cmd/homelab-agent
+	go build -trimpath -ldflags "-s -w -X homelab-hud/internal/version.Version=$(VERSION)" -o bin/homelab-guardian ./cmd/homelab-guardian
 
 web:
 	cd web && npm run build

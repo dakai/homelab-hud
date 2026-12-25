@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { restartService } from '../api'
 import { Badge, Card, ErrorsNote, Row, Stat, Td, Th } from '../components/ui'
 import { fmtBytes, show } from '../format'
 import type { DashboardData } from '../hooks/useDashboard'
@@ -8,6 +10,25 @@ export default function Services({ data }: { data: DashboardData }) {
   const running = svc?.running ?? []
   const listening = svc?.listening ?? []
   const ts = svc?.tailscale
+  const [busyUnit, setBusyUnit] = useState<string | null>(null)
+  const [msg, setMsg] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+
+  const restart = async (unit: string) => {
+    if (!window.confirm(`Restart ${unit}?`)) return
+    setBusyUnit(unit)
+    setMsg(null)
+    setErr(null)
+    try {
+      const res = await restartService(unit)
+      setMsg(res.active ? `${unit} restarted and active.` : `${unit} restarted but not active yet — check again shortly.`)
+      await data.refresh()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusyUnit(null)
+    }
+  }
 
   const activeCount = whitelist.filter((u) => u.activeState === 'active').length
 
@@ -20,7 +41,7 @@ export default function Services({ data }: { data: DashboardData }) {
         <Stat label="Tailscale" value={ts?.available ? `${ts.onlinePeers}/${ts.peerCount}` : '—'} hint="peers online" />
       </div>
 
-      <Card title="Whitelisted services" subtitle="restart allowlist (writes arrive in M4)">
+      <Card title="Whitelisted services" subtitle="restart allowlist — audited, health-probed">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[34rem] border-collapse">
             <thead>
@@ -31,6 +52,7 @@ export default function Services({ data }: { data: DashboardData }) {
                 <Th className="hidden sm:table-cell">Memory</Th>
                 <Th className="hidden lg:table-cell">Boot</Th>
                 <Th className="hidden lg:table-cell">Since</Th>
+                <Th>Action</Th>
               </tr>
             </thead>
             <tbody>
@@ -49,12 +71,24 @@ export default function Services({ data }: { data: DashboardData }) {
                   <Td className="hidden font-mono sm:table-cell">{u.memoryBytes != null ? fmtBytes(u.memoryBytes) : '—'}</Td>
                   <Td className="hidden lg:table-cell">{show(u.unitFileState)}</Td>
                   <Td className="hidden lg:table-cell">{show(u.activeSince)}</Td>
+                  <Td>
+                    <button
+                      type="button"
+                      disabled={busyUnit !== null}
+                      onClick={() => void restart(u.unit)}
+                      className="rounded bg-sky-500/20 px-2 py-1 text-[11px] font-medium text-sky-200 hover:bg-sky-500/30 disabled:opacity-40"
+                    >
+                      {busyUnit === u.unit ? 'Restarting…' : 'Restart'}
+                    </button>
+                  </Td>
                 </tr>
               ))}
             </tbody>
           </table>
           {whitelist.length === 0 && <p className="py-3 text-xs text-slate-500">No whitelist configured.</p>}
         </div>
+        {msg && <p className="mt-2 text-xs text-emerald-300">{msg}</p>}
+        {err && <p className="mt-2 break-words text-xs text-red-300">{err}</p>}
       </Card>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

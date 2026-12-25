@@ -6,8 +6,8 @@
 | **M1** | Read-only collectors: interfaces/ports (sysfs, ip, bridge), clients (static DHCP hosts + leases + neigh + proxy usage), DHCP/DNS config, mihomo status/groups/rules/connections, storage (lsblk/statfs/SMART/Samba), services (systemd/ss), hardware (hwmon/cpufreq/RAPL), tailscale, vnstat; SSE stream. | **done** |
 | **M2** | UI pages (overview, ports, clients, proxy, storage, services, hardware), live SSE, SQLite samples + retention, timeline events. | **done** |
 | **M3** | Auth lock (`auth.json`), sessions, scoped API tokens, audit log, MCP endpoint, service registry, `llms.txt`. | **done** |
-| **M4** | Safe writes: snapshot/validate/apply/confirm, guardian process, rescue listener, DHCP static hosts, mihomo mode/select, device policy table (pause/schedule/quota), Samba shares, service restart allowlist, WAN reconnect, backup/restore. | next |
-| **M5** | Speed tests (WAN, LAN, proxy), history; tools: ping, traceroute, DNS, port, conntrack, bounded capture. | planned |
+| **M4** | Safe writes: snapshot/validate/apply/confirm, guardian process, rescue listener, DHCP static hosts, mihomo mode/select, device policy table (pause/schedule/quota), Samba shares, service restart allowlist, WAN reconnect, backup/restore. | **done** |
+| **M5** | Speed tests (WAN, LAN, proxy), history; tools: ping, traceroute, DNS, port, conntrack, bounded capture. | next |
 | **M6** | Demo mode, optional zh translation, docs polish, hardening, rescue drill, packaging, live verification table. | planned |
 
 Out of scope for v1: Wi-Fi AP control, Docker, Home Assistant, Bluetooth,

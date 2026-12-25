@@ -1,7 +1,131 @@
-import { Badge, Bar, Card, ErrorsNote, Row, Td, Th } from '../components/ui'
+import { useEffect, useState, type FormEvent } from 'react'
+import { putSambaShares } from '../api'
+import { Badge, Bar, Card, ErrorsNote, Td, Th } from '../components/ui'
 import { fmtBytes, fmtHours, fmtTemp, show } from '../format'
 import type { DashboardData } from '../hooks/useDashboard'
-import type { Disk } from '../types'
+import type { Disk, Share } from '../types'
+
+const cellInput =
+  'w-full rounded-md border border-slate-700 bg-slate-950/60 px-2 py-1 font-mono text-[11px] text-slate-200 focus:border-sky-500 focus:outline-none'
+
+function SambaCard({ data }: { data: DashboardData }) {
+  const serverShares = data.storage?.shares ?? []
+  const [rows, setRows] = useState<Share[]>(serverShares)
+  const [dirty, setDirty] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!dirty) setRows(serverShares)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(serverShares)])
+
+  const setRow = (i: number, patch: Partial<Share>) => {
+    setDirty(true)
+    setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+  }
+
+  const submit = async (ev: FormEvent) => {
+    ev.preventDefault()
+    setBusy(true)
+    setMsg(null)
+    setErr(null)
+    try {
+      await putSambaShares(
+        rows.map((r) => ({
+          name: r.name.trim(),
+          path: (r.path ?? '').trim(),
+          comment: (r.comment ?? '').trim(),
+          readOnly: r.readOnly,
+          guestOk: r.guestOk,
+          validUsers: r.validUsers ?? [],
+        })),
+      )
+      setMsg('Saved — confirm or cancel in the banner above (30s). smbd is reloaded.')
+      setDirty(false)
+      await data.refresh()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card title="Samba shares" subtitle="managed block in smb.conf — transactional">
+      <form onSubmit={(ev) => void submit(ev)}>
+        <div className="space-y-2">
+          {rows.map((s, i) => (
+            <div key={i} className="rounded-lg border border-slate-800 bg-slate-900/40 p-3">
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-[11px] text-slate-500">
+                  Name
+                  <input className={`${cellInput} mt-1`} value={s.name} onChange={(e) => setRow(i, { name: e.target.value })} placeholder="media" />
+                </label>
+                <label className="text-[11px] text-slate-500">
+                  Path
+                  <input className={`${cellInput} mt-1`} value={s.path ?? ''} onChange={(e) => setRow(i, { path: e.target.value })} placeholder="/mnt/HDD/media" />
+                </label>
+                <label className="text-[11px] text-slate-500">
+                  Comment
+                  <input className={`${cellInput} mt-1`} value={s.comment ?? ''} onChange={(e) => setRow(i, { comment: e.target.value })} />
+                </label>
+                <label className="text-[11px] text-slate-500">
+                  Valid users (comma separated)
+                  <input
+                    className={`${cellInput} mt-1`}
+                    value={(s.validUsers ?? []).join(', ')}
+                    onChange={(e) => setRow(i, { validUsers: e.target.value.split(',').map((u) => u.trim()).filter(Boolean) })}
+                    placeholder="dakai"
+                  />
+                </label>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-300">
+                  <input type="checkbox" checked={s.readOnly} onChange={(e) => setRow(i, { readOnly: e.target.checked })} className="accent-sky-400" />
+                  Read-only
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-300">
+                  <input type="checkbox" checked={s.guestOk} onChange={(e) => setRow(i, { guestOk: e.target.checked })} className="accent-sky-400" />
+                  Guest access
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDirty(true)
+                    setRows((prev) => prev.filter((_, j) => j !== i))
+                  }}
+                  className="ml-auto rounded bg-red-500/15 px-2 py-1 text-[11px] text-red-300 hover:bg-red-500/25"
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+          ))}
+          {rows.length === 0 && <p className="text-xs text-slate-500">No shares. Add one below (saving with zero shares clears the managed block).</p>}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setDirty(true)
+              setRows((prev) => [...prev, { name: '', path: '', comment: '', readOnly: false, guestOk: false, validUsers: [] }])
+            }}
+            className="rounded-md bg-slate-800 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-700"
+          >
+            + Add share
+          </button>
+          <button type="submit" disabled={busy || !dirty} className="ml-auto rounded-md bg-sky-500/20 px-3 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-500/30 disabled:opacity-40">
+            {busy ? 'Saving…' : 'Save shares'}
+          </button>
+        </div>
+        {msg && <p className="mt-2 text-xs text-emerald-300">{msg}</p>}
+        {err && <p className="mt-2 break-words text-xs text-red-300">{err}</p>}
+      </form>
+    </Card>
+  )
+}
 
 function DiskRow({ disk, depth = 0 }: { disk: Disk; depth?: number }) {
   return (
@@ -33,7 +157,6 @@ export default function Storage({ data }: { data: DashboardData }) {
   const mounts = st?.mounts ?? []
   const disks = st?.disks ?? []
   const smart = st?.smart ?? []
-  const shares = st?.shares ?? []
 
   return (
     <div className="space-y-5">
@@ -128,23 +251,7 @@ export default function Storage({ data }: { data: DashboardData }) {
           </div>
         </Card>
 
-        <Card title="Samba shares" subtitle={`${shares.length} share(s)`}>
-          <div className="space-y-2">
-            {shares.map((s) => (
-              <div key={s.name} className="rounded-lg border border-slate-800 bg-slate-900/40 p-3">
-                <div className="mb-1 flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs text-slate-200">[{s.name}]</span>
-                  <Badge tone={s.readOnly ? 'slate' : 'amber'}>{s.readOnly ? 'read-only' : 'writable'}</Badge>
-                  {s.guestOk && <Badge tone="red">guest</Badge>}
-                </div>
-                <Row label="Path" value={show(s.path)} />
-                {s.comment && <Row label="Comment" value={s.comment} />}
-                {s.validUsers && s.validUsers.length > 0 && <Row label="Users" value={s.validUsers.join(', ')} />}
-              </div>
-            ))}
-            {shares.length === 0 && <p className="text-xs text-slate-500">No shares found.</p>}
-          </div>
-        </Card>
+        <SambaCard data={data} />
       </div>
 
       <ErrorsNote errors={st?.errors} />

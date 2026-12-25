@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   fetchAudit,
   fetchAuthMe,
+  fetchBackups,
   fetchClients,
   fetchHardware,
   fetchHealth,
@@ -9,9 +10,12 @@ import {
   fetchIfaceHistory,
   fetchNetwork,
   fetchOverview,
+  fetchPolicy,
   fetchProxy,
   fetchRegistry,
+  fetchRescue,
   fetchServices,
+  fetchStaticHosts,
   fetchStorage,
   fetchTelemetry,
   fetchTimeline,
@@ -23,6 +27,7 @@ import type {
   APIToken,
   AuditEntry,
   AuthMe,
+  BackupInfo,
   ClientsResponse,
   HardwareSnapshot,
   Health,
@@ -30,9 +35,12 @@ import type {
   InterfaceHistory,
   NetworkSnapshot,
   Overview,
+  PolicyResponse,
   ProxySnapshot,
   RegistryEntry,
+  RescueStatus,
   ServicesSnapshot,
+  StaticHostEntry,
   StorageSnapshot,
   Telemetry,
   TimelineEvent,
@@ -60,6 +68,10 @@ export type DashboardData = {
   tokens: APIToken[] | null
   audit: AuditEntry[] | null
   registry: RegistryEntry[] | null
+  policy: PolicyResponse | null
+  backups: BackupInfo[] | null
+  rescue: RescueStatus | null
+  staticHosts: StaticHostEntry[] | null
   liveConnected: boolean
   errors: string[]
   updatedAt: number | null
@@ -86,6 +98,10 @@ const initial: DashboardData = {
   tokens: null,
   audit: null,
   registry: null,
+  policy: null,
+  backups: null,
+  rescue: null,
+  staticHosts: null,
   liveConnected: false,
   errors: [],
   updatedAt: null,
@@ -119,6 +135,10 @@ export function useDashboard(): DashboardData {
       fetchTokens().catch(() => ({ tokens: [] as APIToken[] })),
       fetchAudit().catch(() => ({ entries: [] as AuditEntry[] })),
       fetchRegistry().catch(() => ({ entries: [] as RegistryEntry[] })),
+      fetchPolicy().catch(() => null),
+      fetchBackups().catch(() => ({ backups: [] as BackupInfo[] })),
+      fetchRescue().catch(() => null),
+      fetchStaticHosts().catch(() => ({ hosts: [] as StaticHostEntry[] })),
     ])
     const errors: string[] = []
     const ok = <T,>(r: PromiseSettledResult<T>, name: string): T | null => {
@@ -145,6 +165,10 @@ export function useDashboard(): DashboardData {
       tokens: ok(results[15], 'tokens')?.tokens ?? null,
       audit: ok(results[16], 'audit')?.entries ?? null,
       registry: ok(results[17], 'registry')?.entries ?? null,
+      policy: ok(results[18], 'policy'),
+      backups: ok(results[19], 'backups')?.backups ?? null,
+      rescue: ok(results[20], 'rescue'),
+      staticHosts: ok(results[21], 'staticHosts')?.hosts ?? null,
     }
     setData((prev) => ({ ...prev, ...next, errors, updatedAt: Date.now(), loading: false }))
   }, [])

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { createToken, deleteRegistry, revokeToken, upsertRegistry } from '../api'
+import { backupDownloadURL, createBackup, createToken, deleteBackup, deleteRegistry, restoreBackup, revokeToken, upsertRegistry, wanReconnect } from '../api'
 import { Badge, Card, Row, Td, Th } from '../components/ui'
-import { fmtDateTime, show } from '../format'
+import { fmtBytes, fmtDateTime, show } from '../format'
 import type { DashboardData } from '../hooks/useDashboard'
 import type { RegistryEntry } from '../types'
 
@@ -355,6 +355,124 @@ function RegistryCard({ data }: { data: DashboardData }) {
   )
 }
 
+function SystemCard({ data }: { data: DashboardData }) {
+  const m = useMsg()
+  const [busy, setBusy] = useState<string | null>(null)
+  const backups = data.backups ?? []
+  const rescue = data.rescue
+
+  const run = async (key: string, fn: () => Promise<unknown>, okMsg: string) => {
+    setBusy(key)
+    m.clear()
+    try {
+      await fn()
+      m.ok(okMsg)
+      await data.refresh()
+    } catch (e) {
+      m.fail(e)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <Card title="System actions" subtitle="audited; WAN reconnect drops connectivity briefly">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => {
+                if (window.confirm('Reconnect the WAN connection now? Connectivity will drop briefly.')) {
+                  void run('wan', wanReconnect, 'WAN reconnect requested.')
+                }
+              }}
+              className="rounded bg-amber-500/20 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-500/30 disabled:opacity-40"
+            >
+              {busy === 'wan' ? 'Reconnecting…' : 'Reconnect WAN'}
+            </button>
+            <span className="text-[11px] text-slate-500">nmcli down/up on the configured WAN connection; state probed afterwards.</span>
+          </div>
+          <div className="border-t border-slate-800 pt-3">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-slate-300">Backups</span>
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => void run('backup', createBackup, 'Backup created.')}
+                className={`${btnCls} ml-auto`}
+              >
+                {busy === 'backup' ? 'Creating…' : 'Create backup'}
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              {backups.map((b) => (
+                <div key={b.name} className="flex flex-wrap items-center gap-2 rounded-md bg-slate-800/40 px-2.5 py-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-mono text-[11px] text-slate-200">{b.name}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {fmtBytes(b.sizeBytes)} · {fmtDateTime(Math.floor(new Date(b.createdAt).getTime() / 1000))}
+                    </div>
+                  </div>
+                  <a href={backupDownloadURL(b.name)} className="rounded bg-slate-700/70 px-2 py-1 text-[11px] text-slate-100 hover:bg-slate-700">
+                    Download
+                  </a>
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => {
+                      if (window.confirm(`Restore ${b.name}? Current config is snapshotted and you confirm/cancel in the banner.`)) {
+                        void run('restore', () => restoreBackup(b.name), 'Restore applied — confirm or cancel in the banner above (30s). Restart the agent afterwards for site/auth changes.')
+                      }
+                    }}
+                    className="rounded bg-sky-500/20 px-2 py-1 text-[11px] font-medium text-sky-200 hover:bg-sky-500/30 disabled:opacity-40"
+                  >
+                    Restore
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => {
+                      if (window.confirm(`Delete backup ${b.name}?`)) {
+                        void run('delete', () => deleteBackup(b.name), 'Backup deleted.')
+                      }
+                    }}
+                    className="rounded bg-red-500/15 px-2 py-1 text-[11px] text-red-300 hover:bg-red-500/25 disabled:opacity-40"
+                  >
+                    Delete
+                  </button>
+                </div>
+              ))}
+              {backups.length === 0 && <p className="text-xs text-slate-500">No backups yet.</p>}
+            </div>
+            <p className="mt-2 text-[11px] text-slate-500">
+              Contains site.json, auth.json (hashes only), registry, Samba + DHCP config and history.db. The mihomo
+              config (secret) is not included.
+            </p>
+          </div>
+          {m.msg && <p className="text-xs text-emerald-300">{m.msg}</p>}
+          {m.err && <p className="break-words text-xs text-red-300">{m.err}</p>}
+        </div>
+      </Card>
+
+      <Card title="Guardian & rescue" subtitle="rollback safety net">
+        <Row label="Rescue port" value={rescue ? `:${rescue.port} (LAN gateway, self-signed TLS)` : '—'} />
+        <Row label="Guardian unit" value={show(rescue?.guardian)} />
+        <Row label="Policy table" value={rescue?.policyTableExists ? 'loaded' : 'not loaded'} />
+        <Row
+          label="Pending change"
+          value={rescue?.pending ? `${rescue.pending.description} (${rescue.pending.secondsLeft}s left)` : 'none'}
+        />
+        <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+          homelab-guardian restores any unconfirmed change after ~30s, even if the agent dies. The rescue page on the
+          LAN gateway can cancel a pending change, lift all device blocks, restart the agent or reboot the host.
+        </p>
+      </Card>
+    </div>
+  )
+}
+
 export default function Settings({ data }: { data: DashboardData }) {
   const cfg = data.overview?.config
   const modules = data.overview?.modules ?? []
@@ -362,8 +480,8 @@ export default function Settings({ data }: { data: DashboardData }) {
   return (
     <div className="space-y-5">
       <div className="rounded-lg border border-sky-500/30 bg-sky-500/5 px-4 py-3 text-sm text-sky-200">
-        Registry and token changes are audited (see the Audit tab). System write paths (DHCP, proxy, policy) arrive in
-        M4 behind snapshot → validate → apply → confirm transactions.
+        All writes run as transactions: snapshot → validate → apply → confirm (30s), with automatic rollback by the
+        guardian if unconfirmed. Registry/token changes are audited (see the Audit tab).
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -384,6 +502,7 @@ export default function Settings({ data }: { data: DashboardData }) {
 
       <TokensCard data={data} />
       <RegistryCard data={data} />
+      <SystemCard data={data} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title="Modules" subtitle="implementation status">

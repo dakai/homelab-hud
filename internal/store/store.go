@@ -101,6 +101,20 @@ CREATE TABLE IF NOT EXISTS audit (
   details TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_audit_ts ON audit(ts);
+
+CREATE TABLE IF NOT EXISTS policy_devices (
+  mac TEXT PRIMARY KEY,
+  paused INTEGER NOT NULL DEFAULT 0,
+  schedule TEXT NOT NULL DEFAULT '',
+  daily_quota INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS quota_usage (
+  mac TEXT NOT NULL,
+  day TEXT NOT NULL,
+  bytes INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (mac, day)
+) WITHOUT ROWID;
 `
 
 type Store struct {
@@ -448,6 +462,7 @@ func (s *Store) Prune(now time.Time) error {
 		{`DELETE FROM client_samples WHERE ts < ?`, []any{n - 7*86400}},
 		{`DELETE FROM events WHERE ts < ?`, []any{n - 90*86400}},
 		{`DELETE FROM audit WHERE ts < ?`, []any{n - 365*86400}},
+		{`DELETE FROM quota_usage WHERE day < ?`, []any{time.Unix(n-90*86400, 0).Format("2006-01-02")}},
 	}
 	for _, st := range stmts {
 		if _, err := s.db.Exec(st.q, st.args...); err != nil {
