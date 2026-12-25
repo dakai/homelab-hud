@@ -1,5 +1,8 @@
 import * as mock from './mock'
 import type {
+  APIToken,
+  AuditEntry,
+  AuthMe,
   ClientsResponse,
   HardwareSnapshot,
   Health,
@@ -8,6 +11,8 @@ import type {
   NetworkSnapshot,
   Overview,
   ProxySnapshot,
+  RegistryEntry,
+  RegistryResponse,
   ServicesSnapshot,
   StorageSnapshot,
   Telemetry,
@@ -19,18 +24,43 @@ import type {
 const params = new URLSearchParams(window.location.search)
 export const DEMO = params.has('demo')
 
+// CSRF token for cookie-authenticated mutations, learned from /auth/me and
+// the login response. Kept in memory only (never localStorage).
+let csrfToken = ''
+export function setCSRFToken(token: string | undefined) {
+  csrfToken = token ?? ''
+}
+export function getCSRFToken() {
+  return csrfToken
+}
+
+async function parseError(res: Response): Promise<Error> {
+  let message = `HTTP ${res.status}`
+  try {
+    const body = (await res.json()) as { error?: { code?: string; message?: string } }
+    if (body.error?.message) message = body.error.code ? `${body.error.code}: ${body.error.message}` : body.error.message
+  } catch {
+    // keep the status message
+  }
+  return new Error(message)
+}
+
 async function getJSON<T>(path: string): Promise<T> {
   const res = await fetch(path, { headers: { Accept: 'application/json' } })
-  if (!res.ok) {
-    let message = `HTTP ${res.status}`
-    try {
-      const body = (await res.json()) as { error?: { message?: string } }
-      if (body.error?.message) message = body.error.message
-    } catch {
-      // keep the status message
-    }
-    throw new Error(message)
-  }
+  if (!res.ok) throw await parseError(res)
+  return (await res.json()) as T
+}
+
+async function sendJSON<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (csrfToken && method !== 'GET') headers['X-CSRF-Token'] = csrfToken
+  const res = await fetch(path, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  })
+  if (!res.ok) throw await parseError(res)
   return (await res.json()) as T
 }
 
@@ -50,3 +80,63 @@ export const fetchIfaceHistory = (window: string) =>
   DEMO ? Promise.resolve(mock.demoIfaceHistory(window)) : getJSON<InterfaceHistory>(`/api/v1/history/interfaces?window=${encodeURIComponent(window)}`)
 export const fetchHostHistory = (window: string) =>
   DEMO ? Promise.resolve(mock.demoHostHistory(window)) : getJSON<HostHistory>(`/api/v1/history/host?window=${encodeURIComponent(window)}`)
+
+// --- auth / tokens / audit / registry ---------------------------------------
+
+export async function fetchAuthMe(): Promise<AuthMe> {
+  if (DEMO) return mock.demoAuthMe()
+  const me = await getJSON<AuthMe>('/api/v1/auth/me')
+  if (me.csrf) setCSRFToken(me.csrf)
+  return me
+}
+
+export async function login(password: string): Promise<AuthMe> {
+  if (DEMO) return mock.demoAuthMe()
+  const me = await sendJSON<AuthMe>('POST', '/api/v1/auth/login', { password })
+  if (me.csrf) setCSRFToken(me.csrf)
+  return me
+}
+
+export async function logout(): Promise<void> {
+  if (DEMO) return
+  await sendJSON('POST', '/api/v1/auth/logout')
+  setCSRFToken('')
+}
+
+export const fetchTokens = (): Promise<{ tokens: APIToken[] }> =>
+  DEMO ? Promise.resolve({ tokens: mock.demoTokens() }) : getJSON('/api/v1/tokens')
+
+export const createToken = (input: {
+  name: string
+  scopes: string[]
+  pinMac?: string
+  pinHost?: string
+  password: string
+}): Promise<{ token: string; record: APIToken }> =>
+  DEMO
+    ? Promise.resolve({
+        token: 'hlh_demo' + Math.random().toString(36).slice(2, 24),
+        record: {
+          id: 'demo-' + Date.now().toString(36),
+          name: input.name,
+          prefix: 'hlh_demo0000',
+          scopes: input.scopes,
+          createdAt: new Date().toISOString(),
+        },
+      })
+    : sendJSON('POST', '/api/v1/tokens', input)
+
+export const revokeToken = (id: string): Promise<{ ok: boolean }> =>
+  DEMO ? Promise.resolve({ ok: true }) : sendJSON('DELETE', `/api/v1/tokens/${encodeURIComponent(id)}`)
+
+export const fetchAudit = (): Promise<{ entries: AuditEntry[] }> =>
+  DEMO ? Promise.resolve({ entries: mock.demoAudit() }) : getJSON('/api/v1/audit?limit=100')
+
+export const fetchRegistry = (): Promise<RegistryResponse> =>
+  DEMO ? Promise.resolve({ entries: mock.demoRegistry() }) : getJSON('/api/v1/registry')
+
+export const upsertRegistry = (entry: RegistryEntry): Promise<{ entry: RegistryEntry }> =>
+  DEMO ? Promise.resolve({ entry }) : sendJSON('POST', '/api/v1/registry', entry)
+
+export const deleteRegistry = (id: string): Promise<{ ok: boolean }> =>
+  DEMO ? Promise.resolve({ ok: true }) : sendJSON('DELETE', `/api/v1/registry/${encodeURIComponent(id)}`)

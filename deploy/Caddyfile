@@ -4,6 +4,8 @@
 # systemctl reload caddy.
 #
 # Host names must also be listed in allowedHosts in site.json.
+# Everything is proxied to the agent, including /api/v1/*, the SSE stream
+# (/api/v1/stream), POST /mcp and GET /llms.txt.
 
 {$HUD_HOSTNAME:homelab.lan}, {$HUD_LAN_IP:192.0.2.1} {
 	tls internal

@@ -81,14 +81,22 @@ sudo ./deploy/uninstall.sh          # keeps config + data
 sudo ./deploy/uninstall.sh --purge  # removes everything
 ```
 
-## Notes for M2
+## Notes for M3
 
-- No authentication yet (M3). Keep it on loopback + TLS and do not expose it.
+- Auth starts **locked** until a password exists. As root:
+  `homelab-agent -config /etc/homelab-hud/site.json -set-password`, then
+  sign in (a running agent picks up CLI password/token changes by itself).
+  Create tokens
+  with `-create-token -token-name … -token-scopes read,mcp` or from the web
+  UI (Settings → API tokens, password re-auth required).
+- `-auth-disable` is the explicit opt-out: the API opens on loopback only
+  and `/mcp` stays closed. Prefer leaving auth enabled behind Caddy TLS.
 - The rescue listener (`rescuePort`) and write transactions arrive in M4.
 - Collectors run as root (mihomo secret, SMART, conntrack, RAPL). The systemd
   unit keeps the M0 hardening; capability bounding is tuned in M4.
 - History is stored in `<dataDir>/history.db` (mode 600, dir 700). Retention:
-  raw 1h, 1-minute 7d, 1-hour 90d, events 90d.
+  raw 1h, 1-minute 7d, 1-hour 90d, events 90d, audit 365d. `auth.json` and
+  `registry.json` also live in the data dir (mode 600).
 - `go.mod` targets Go 1.26 (the pure-Go SQLite driver needs it). Debian's
   `golang-go` 1.24 package is fine: Go downloads the 1.26 toolchain
   automatically (`GOTOOLCHAIN=auto`). CI uses Go 1.26.

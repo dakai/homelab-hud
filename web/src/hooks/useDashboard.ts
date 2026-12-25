@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
+  fetchAudit,
+  fetchAuthMe,
   fetchClients,
   fetchHardware,
   fetchHealth,
@@ -8,14 +10,19 @@ import {
   fetchNetwork,
   fetchOverview,
   fetchProxy,
+  fetchRegistry,
   fetchServices,
   fetchStorage,
   fetchTelemetry,
   fetchTimeline,
+  fetchTokens,
   fetchVnstat,
   fetchWAN,
 } from '../api'
 import type {
+  APIToken,
+  AuditEntry,
+  AuthMe,
   ClientsResponse,
   HardwareSnapshot,
   Health,
@@ -24,6 +31,7 @@ import type {
   NetworkSnapshot,
   Overview,
   ProxySnapshot,
+  RegistryEntry,
   ServicesSnapshot,
   StorageSnapshot,
   Telemetry,
@@ -48,6 +56,10 @@ export type DashboardData = {
   ifaceHistory: InterfaceHistory | null
   hostHistory: HostHistory | null
   telemetry: Telemetry | null
+  authMe: AuthMe | null
+  tokens: APIToken[] | null
+  audit: AuditEntry[] | null
+  registry: RegistryEntry[] | null
   liveConnected: boolean
   errors: string[]
   updatedAt: number | null
@@ -70,6 +82,10 @@ const initial: DashboardData = {
   ifaceHistory: null,
   hostHistory: null,
   telemetry: null,
+  authMe: null,
+  tokens: null,
+  audit: null,
+  registry: null,
   liveConnected: false,
   errors: [],
   updatedAt: null,
@@ -97,6 +113,12 @@ export function useDashboard(): DashboardData {
       fetchIfaceHistory('1h'),
       fetchHostHistory('1h'),
       fetchTelemetry(),
+      fetchAuthMe(),
+      // Tokens/audit are legitimately unavailable when auth is disabled or
+      // the caller lacks those scopes; degrade silently to empty lists.
+      fetchTokens().catch(() => ({ tokens: [] as APIToken[] })),
+      fetchAudit().catch(() => ({ entries: [] as AuditEntry[] })),
+      fetchRegistry().catch(() => ({ entries: [] as RegistryEntry[] })),
     ])
     const errors: string[] = []
     const ok = <T,>(r: PromiseSettledResult<T>, name: string): T | null => {
@@ -119,6 +141,10 @@ export function useDashboard(): DashboardData {
       ifaceHistory: ok(results[11], 'ifaceHistory'),
       hostHistory: ok(results[12], 'hostHistory'),
       telemetry: ok(results[13], 'telemetry'),
+      authMe: ok(results[14], 'authMe'),
+      tokens: ok(results[15], 'tokens')?.tokens ?? null,
+      audit: ok(results[16], 'audit')?.entries ?? null,
+      registry: ok(results[17], 'registry')?.entries ?? null,
     }
     setData((prev) => ({ ...prev, ...next, errors, updatedAt: Date.now(), loading: false }))
   }, [])

@@ -1,4 +1,7 @@
 import type {
+  APIToken,
+  AuditEntry,
+  AuthMe,
   ClientsResponse,
   Client,
   HardwareSnapshot,
@@ -8,6 +11,7 @@ import type {
   NetworkSnapshot,
   Overview,
   ProxySnapshot,
+  RegistryEntry,
   ServicesSnapshot,
   StorageSnapshot,
   Telemetry,
@@ -307,4 +311,77 @@ export function demoHostHistory(window: string): HostHistory {
     powerW: 3 + Math.sin(i / 4) * 0.4,
   }))
   return { window, stepSeconds: 60, from: t - n * 60, to: t, points }
+}
+
+export function demoAuthMe(): AuthMe {
+  return {
+    enabled: true,
+    locked: false,
+    authenticated: true,
+    kind: 'session',
+    name: 'web session',
+    scopes: ['read', 'audit:read', 'registry:write', 'proxy:write', 'policy:write', 'tokens:write'],
+    csrf: 'demo-csrf-token',
+  }
+}
+
+export function demoTokens(): APIToken[] {
+  const t = nowSec()
+  return [
+    {
+      id: 'demo-token-1',
+      name: 'laptop-agent',
+      prefix: 'hlh_demo0102',
+      scopes: ['read', 'mcp'],
+      createdAt: new Date((t - 86400 * 3) * 1000).toISOString(),
+      lastUsed: new Date((t - 600) * 1000).toISOString(),
+    },
+    {
+      id: 'demo-token-2',
+      name: 'old-phone',
+      prefix: 'hlh_demo0304',
+      scopes: ['read'],
+      createdAt: new Date((t - 86400 * 20) * 1000).toISOString(),
+      revoked: true,
+    },
+  ]
+}
+
+export function demoAudit(): AuditEntry[] {
+  const t = nowSec()
+  return [
+    { id: 5, ts: t - 3600, actor: 'session', action: 'auth.login', result: 'ok', ip: '192.0.2.10' },
+    { id: 4, ts: t - 7200, actor: 'token:laptop-agent', action: 'mcp.call', target: 'get_clients', result: 'ok', ip: '192.0.2.10' },
+    { id: 3, ts: t - 86400, actor: 'session', action: 'registry.upsert', target: 'nas-box', result: 'ok', ip: '192.0.2.10' },
+    { id: 2, ts: t - 86400 * 2, actor: 'session', action: 'tokens.create', target: 'demo-token-1', result: 'ok', ip: '192.0.2.10' },
+    { id: 1, ts: t - 86400 * 3, actor: 'anonymous', action: 'auth.login', result: 'failed', ip: '192.0.2.99' },
+  ]
+}
+
+export function demoRegistry(): RegistryEntry[] {
+  const t = new Date(nowSec() * 1000).toISOString()
+  return [
+    {
+      id: 'nas-box',
+      name: 'NAS box',
+      host: 'nas.example',
+      port: 5000,
+      scheme: 'https',
+      description: 'Storage appliance (fictional)',
+      tags: ['storage'],
+      enabled: true,
+      createdAt: t,
+      updatedAt: t,
+    },
+    {
+      id: 'printer',
+      name: 'Printer',
+      host: 'printer.example',
+      scheme: 'https',
+      tags: ['office'],
+      enabled: true,
+      createdAt: t,
+      updatedAt: t,
+    },
+  ]
 }

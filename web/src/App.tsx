@@ -1,8 +1,10 @@
-import { useState } from 'react'
-import { DEMO } from './api'
+import { useEffect, useState, type FormEvent } from 'react'
+import { DEMO, fetchAuthMe, login as apiLogin, logout as apiLogout, setCSRFToken } from './api'
 import { Badge, type Tone } from './components/ui'
 import { fmtDuration, show } from './format'
 import { useDashboard } from './hooks/useDashboard'
+import type { AuthMe } from './types'
+import Audit from './pages/Audit'
 import Clients from './pages/Clients'
 import Hardware from './pages/Hardware'
 import Network from './pages/Network'
@@ -13,7 +15,7 @@ import Settings from './pages/Settings'
 import Storage from './pages/Storage'
 import Timeline from './pages/Timeline'
 
-type Tab = 'overview' | 'network' | 'clients' | 'proxy' | 'storage' | 'services' | 'hardware' | 'timeline' | 'settings'
+type Tab = 'overview' | 'network' | 'clients' | 'proxy' | 'storage' | 'services' | 'hardware' | 'timeline' | 'audit' | 'settings'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
@@ -24,10 +26,11 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'services', label: 'Services' },
   { id: 'hardware', label: 'Hardware' },
   { id: 'timeline', label: 'Timeline' },
+  { id: 'audit', label: 'Audit' },
   { id: 'settings', label: 'Settings' },
 ]
 
-export default function App() {
+function DashboardApp({ me, onLogout }: { me: AuthMe; onLogout: () => void }) {
   const [tab, setTab] = useState<Tab>('overview')
   const data = useDashboard()
 
@@ -55,6 +58,15 @@ export default function App() {
             {DEMO && <Badge tone="sky">demo</Badge>}
             <Badge tone={liveTone}>{liveLabel}</Badge>
             <Badge tone={healthTone}>{healthLabel}</Badge>
+            {me.kind === 'session' && !DEMO && (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="rounded-full border border-slate-700 bg-slate-800/60 px-2.5 py-0.5 text-[11px] font-medium text-slate-300 hover:border-slate-600 hover:text-slate-100"
+              >
+                Log out
+              </button>
+            )}
           </div>
         </header>
 
@@ -102,6 +114,7 @@ export default function App() {
               {tab === 'services' && <Services data={data} />}
               {tab === 'hardware' && <Hardware data={data} />}
               {tab === 'timeline' && <Timeline data={data} />}
+              {tab === 'audit' && <Audit data={data} />}
               {tab === 'settings' && <Settings data={data} />}
             </>
           )}
@@ -119,4 +132,127 @@ export default function App() {
       </div>
     </div>
   )
+}
+
+function LoginScreen({ locked, onLogin }: { locked: boolean; onLogin: (me: AuthMe) => void }) {
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (ev: FormEvent) => {
+    ev.preventDefault()
+    setError(null)
+    setBusy(true)
+    try {
+      const me = await apiLogin(password)
+      onLogin(me)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center px-4">
+      <div className="w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
+        <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-emerald-400 text-lg font-bold text-slate-950">
+          H
+        </div>
+        <h1 className="text-lg font-semibold text-slate-50">homelab-hud</h1>
+        <p className="mt-1 text-xs text-slate-400">
+          {locked ? 'Authentication is locked — no password has been set yet.' : 'Sign in to view the dashboard.'}
+        </p>
+        {locked ? (
+          <div className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-200">
+            From a local root shell on the gateway, run:
+            <code className="mt-1.5 block rounded bg-slate-950/60 px-2 py-1 font-mono text-amber-100">
+              homelab-agent -set-password
+            </code>
+            <span className="mt-1.5 block text-amber-200/70">
+              Or explicitly disable auth (loopback only): <span className="font-mono">-auth-disable</span>
+            </span>
+          </div>
+        ) : (
+          <form onSubmit={(ev) => void submit(ev)} className="mt-4 space-y-3">
+            <div>
+              <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-slate-500" htmlFor="login-pw">
+                Password
+              </label>
+              <input
+                id="login-pw"
+                type="password"
+                autoComplete="current-password"
+                autoFocus
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full rounded-md border border-slate-700 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none"
+              />
+            </div>
+            {error && <p className="break-words text-xs text-red-300">{error}</p>}
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full rounded-md bg-sky-500/25 px-3 py-2 text-sm font-medium text-sky-100 hover:bg-sky-500/35 disabled:opacity-50"
+            >
+              {busy ? 'Signing in…' : 'Sign in'}
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export default function App() {
+  const [me, setMe] = useState<AuthMe | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    fetchAuthMe()
+      .then((m) => {
+        if (!cancelled) setMe(m)
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setLoadError(e instanceof Error ? e.message : String(e))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  if (loadError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center px-4">
+        <div className="w-full max-w-sm rounded-2xl border border-red-500/40 bg-red-500/10 p-6 text-sm text-red-200">
+          <div className="font-medium">Cannot reach the agent</div>
+          <p className="mt-1 break-words text-xs text-red-200/80">{loadError}</p>
+          <p className="mt-2 text-xs text-red-200/60">Check that homelab-agent is running on this host, then reload.</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!me) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-slate-400">Loading…</div>
+    )
+  }
+
+  if (!me.authenticated) {
+    return <LoginScreen locked={me.locked} onLogin={(m) => setMe(m)} />
+  }
+
+  const handleLogout = () => {
+    void apiLogout()
+      .catch(() => {})
+      .finally(() => {
+        setCSRFToken('')
+        setMe({ enabled: true, locked: false, authenticated: false })
+      })
+  }
+
+  return <DashboardApp me={me} onLogout={handleLogout} />
 }

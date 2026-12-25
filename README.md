@@ -4,16 +4,19 @@ A local, read-mostly console for a Debian-based home router: WAN/LAN health,
 ports, clients, mihomo proxy, storage, services and hardware on one page.
 One Go binary + one React page, no cloud, no external database.
 
-> **Status: M2 (dashboard + history).** Read-only pages for overview, network,
-> clients, proxy, storage, services, hardware and timeline; live SSE updates;
-> SQLite history with 1s/1m/1h rollups and a 90-day event timeline. No auth or
-> write paths yet (M3/M4).
+> **Status: M3 (auth + AI access).** Dashboard + history from M2, plus the
+> auth lock (`auth.json`): argon2id password, HttpOnly sessions, scoped API
+> tokens, CSRF on cookie writes, login rate limiting, an audit log, a
+> read-only stateless MCP endpoint at `/mcp`, `/llms.txt`, and the host
+> service registry. System write paths still arrive in M4.
 
 ## Layout
 
 ```
 cmd/homelab-agent/     agent entry point
 internal/config/       site.json loader + validation (no topology in code)
+internal/auth/         auth.json lock, argon2id password, sessions, scoped tokens, login limiter
+internal/registry/     host service registry (registry.json)
 internal/collect/      read-only collectors (network, clients, proxy, storage, services, hardware, wan, vnstat)
 internal/history/      recorder: samples + event diffs (WAN, iface, proxy, clients)
 internal/store/        SQLite history, rollups, retention, event timeline
@@ -36,7 +39,25 @@ testdata/              sanitized fixtures (reserved ranges only)
 - `GET /api/v1/history/host?window=1h|6h|24h|7d|30d`
 - `GET /api/v1/timeline?limit=100`
 - `GET /api/v1/stream` — SSE: `telemetry` (1s), `proxy` (2s), `clients` (5s)
-- `GET /api/v1/health`
+- `GET /api/v1/health` (public)
+- Auth (scope `read` unless noted): `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `GET/POST /api/v1/tokens` + `DELETE /api/v1/tokens/{id}` (web session, re-auth to create), `GET /api/v1/audit` (scope `audit:read`), `GET/POST /api/v1/registry` + `DELETE /api/v1/registry/{id}` (writes need `registry:write`)
+- AI: `POST /mcp` (stateless JSON-RPC tools, read-only), `GET /llms.txt`
+
+## Auth quick start
+
+The agent starts **locked** when `<dataDir>/auth.json` is missing or has no
+password. As root on the host:
+
+```sh
+./bin/homelab-agent -config ./site.json -data ./.data -set-password   # prompts twice
+./bin/homelab-agent -config ./site.json -data ./.data -create-token -token-name laptop -token-scopes read,mcp
+./bin/homelab-agent -config ./site.json -data ./.data -list-tokens
+./bin/homelab-agent -config ./site.json -data ./.data -auth-disable   # explicit opt-out (loopback only)
+```
+
+Token scopes: `read`, `mcp`, `audit:read`, `registry:write`, `proxy:write`,
+`policy:write`, `admin`. Raw tokens are shown once; only SHA-256 hashes are
+stored.
 
 ## Quick start (development)
 

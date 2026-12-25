@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -78,10 +79,12 @@ type moduleStatus struct {
 }
 
 func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
+	httpx.WriteJSON(w, http.StatusOK, s.buildOverview(r.Context()))
+}
+
+func (s *Server) buildOverview(ctx context.Context) overviewResponse {
 	now := s.now()
 	site := s.site
-	ctx := r.Context()
-
 	wan := s.col.WAN(ctx)
 	network := s.col.NetworkSummary(ctx)
 	clients := s.col.Clients(ctx)
@@ -138,7 +141,7 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 		},
 		Modules: defaultModules(),
 	}
-	httpx.WriteJSON(w, http.StatusOK, resp)
+	return resp
 }
 
 func defaultModules() []moduleStatus {
@@ -153,7 +156,7 @@ func defaultModules() []moduleStatus {
 		{ID: "vnstat", Name: "Traffic history", Status: "ok", Note: "M1: vnstat --json read"},
 		{ID: "policy", Name: "Device policy", Status: "not_implemented", Note: "M4"},
 		{ID: "speed", Name: "Speed tests", Status: "not_implemented", Note: "M5"},
-		{ID: "auth", Name: "Auth & tokens", Status: "not_implemented", Note: "M3"},
-		{ID: "mcp", Name: "MCP", Status: "not_implemented", Note: "M3"},
+		{ID: "auth", Name: "Auth & tokens", Status: "ok", Note: "M3: auth.json lock, sessions, scoped tokens, audit"},
+		{ID: "mcp", Name: "MCP", Status: "ok", Note: "M3: stateless /mcp + /llms.txt"},
 	}
 }

@@ -3,11 +3,14 @@ package server
 import (
 	"log/slog"
 	"net/http"
+	"path/filepath"
 	"time"
 
+	"homelab-hud/internal/auth"
 	"homelab-hud/internal/collect"
 	"homelab-hud/internal/config"
 	"homelab-hud/internal/httpx"
+	"homelab-hud/internal/registry"
 	"homelab-hud/internal/store"
 )
 
@@ -18,6 +21,8 @@ type Options struct {
 	Now       func() time.Time
 	Collector *collect.Manager
 	Store     *store.Store
+	Auth      *auth.Manager
+	Registry  *registry.Store
 }
 
 type Server struct {
@@ -28,6 +33,8 @@ type Server struct {
 	now        func() time.Time
 	col        *collect.Manager
 	st         *store.Store
+	auth       *auth.Manager
+	reg        *registry.Store
 	mux        *http.ServeMux
 	apiMethods map[string]string
 }
@@ -40,6 +47,8 @@ func New(opts Options) *Server {
 		now:       opts.Now,
 		col:       opts.Collector,
 		st:        opts.Store,
+		auth:      opts.Auth,
+		reg:       opts.Registry,
 	}
 	if s.logger == nil {
 		s.logger = slog.Default()
@@ -49,6 +58,9 @@ func New(opts Options) *Server {
 	}
 	if s.col == nil {
 		s.col = collect.New(collect.Options{Site: opts.Site})
+	}
+	if s.reg == nil && opts.Site != nil {
+		s.reg = registry.New(filepath.Join(opts.Site.DataDir, "registry.json"), registry.Options{})
 	}
 	s.started = s.now()
 
@@ -67,6 +79,20 @@ func New(opts Options) *Server {
 	mux.HandleFunc("GET /api/v1/timeline", s.handleTimeline)
 	mux.HandleFunc("GET /api/v1/history/interfaces", s.handleHistoryInterfaces)
 	mux.HandleFunc("GET /api/v1/history/host", s.handleHistoryHost)
+	mux.HandleFunc("GET /api/v1/auth/me", s.handleAuthMe)
+	mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
+	mux.HandleFunc("POST /api/v1/auth/logout", s.handleLogout)
+	mux.HandleFunc("GET /api/v1/tokens", s.handleListTokens)
+	mux.HandleFunc("POST /api/v1/tokens", s.handleCreateToken)
+	mux.HandleFunc("DELETE /api/v1/tokens/{id}", s.handleRevokeToken)
+	mux.HandleFunc("GET /api/v1/audit", s.handleAudit)
+	mux.HandleFunc("GET /api/v1/registry", s.handleListRegistry)
+	mux.HandleFunc("POST /api/v1/registry", s.handleUpsertRegistry)
+	mux.HandleFunc("PUT /api/v1/registry/{id}", s.handleUpsertRegistryPath)
+	mux.HandleFunc("DELETE /api/v1/registry/{id}", s.handleDeleteRegistry)
+	mux.HandleFunc("POST /mcp", s.handleMCP)
+	mux.HandleFunc("GET /mcp", s.handleMCP)
+	mux.HandleFunc("GET /llms.txt", s.handleLLMsTxt)
 	mux.HandleFunc("GET /api/v1/stream", s.handleStream)
 	mux.HandleFunc("/api", s.handleAPINotFound)
 	mux.HandleFunc("/api/", s.handleAPINotFound)
@@ -88,6 +114,12 @@ func New(opts Options) *Server {
 		"/api/v1/history/interfaces": "GET, HEAD",
 		"/api/v1/history/host":       "GET, HEAD",
 		"/api/v1/stream":             "GET, HEAD",
+		"/api/v1/auth/me":            "GET, HEAD",
+		"/api/v1/auth/login":         "POST",
+		"/api/v1/auth/logout":        "POST",
+		"/api/v1/tokens":             "GET, POST",
+		"/api/v1/audit":              "GET, HEAD",
+		"/api/v1/registry":           "GET, POST",
 	}
 	return s
 }
@@ -95,6 +127,7 @@ func New(opts Options) *Server {
 // Handler returns the fully wrapped handler.
 func (s *Server) Handler() http.Handler {
 	var h http.Handler = s.mux
+	h = s.withAuth(h)
 	h = httpx.HostGuard(s.site.AllowsHost, h)
 	h = httpx.SecurityHeaders(h)
 	h = httpx.Recoverer(s.logger, h)

@@ -466,3 +466,56 @@ export type Overview = {
   live: OverviewLive
   modules: ModuleStatus[] | null
 }
+
+export type AuthMe = {
+  enabled: boolean
+  locked: boolean
+  authenticated: boolean
+  kind?: string
+  name?: string
+  scopes?: string[]
+  csrf?: string
+}
+
+export type APIToken = {
+  id: string
+  name: string
+  prefix: string
+  scopes: string[]
+  pinMac?: string
+  pinHost?: string
+  createdAt: string
+  lastUsed?: string
+  revoked?: boolean
+}
+
+export type AuditEntry = {
+  id: number
+  ts: number
+  actor: string
+  action: string
+  target?: string
+  ip?: string
+  result?: string
+  details?: unknown
+}
+
+export type RegistryEntry = {
+  id: string
+  name: string
+  host: string
+  port?: number
+  scheme?: string
+  path?: string
+  description?: string
+  tags?: string[]
+  enabled: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export type RegistryResponse = {
+  entries: RegistryEntry[]
+  error?: string
+}
+

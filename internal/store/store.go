@@ -89,6 +89,18 @@ CREATE TABLE IF NOT EXISTS events (
   data TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_events_ts ON events(ts);
+
+CREATE TABLE IF NOT EXISTS audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts INTEGER NOT NULL,
+  actor TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target TEXT NOT NULL DEFAULT '',
+  ip TEXT NOT NULL DEFAULT '',
+  result TEXT NOT NULL DEFAULT '',
+  details TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_audit_ts ON audit(ts);
 `
 
 type Store struct {
@@ -435,6 +447,7 @@ func (s *Store) Prune(now time.Time) error {
 		{`DELETE FROM host_samples_1h WHERE ts < ?`, []any{n - 90*86400}},
 		{`DELETE FROM client_samples WHERE ts < ?`, []any{n - 7*86400}},
 		{`DELETE FROM events WHERE ts < ?`, []any{n - 90*86400}},
+		{`DELETE FROM audit WHERE ts < ?`, []any{n - 365*86400}},
 	}
 	for _, st := range stmts {
 		if _, err := s.db.Exec(st.q, st.args...); err != nil {
