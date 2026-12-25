@@ -62,6 +62,9 @@ cp -a "$WEB/." /usr/share/homelab-hud/web/
 
 install -d -m 0755 /etc/homelab-hud
 install -d -m 0700 /var/lib/homelab-hud /run/homelab-hud
+install -d -m 0755 /usr/lib/tmpfiles.d
+install -m 0644 deploy/tmpfiles/homelab-hud.conf /usr/lib/tmpfiles.d/homelab-hud.conf
+systemd-tmpfiles --create /usr/lib/tmpfiles.d/homelab-hud.conf || true
 
 if [ ! -f /etc/homelab-hud/site.json ]; then
   install -m 0600 "$CONFIG" /etc/homelab-hud/site.json

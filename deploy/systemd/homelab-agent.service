@@ -11,7 +11,8 @@ RestartSec=2
 User=root
 
 # Baseline hardening. Writable paths cover the data dir, the policy file and
-# the two config files safe writes may touch (DHCP static hosts, Samba).
+# the config directories safe writes may touch (DHCP static hosts, Samba —
+# transactions stage a temp file next to the target before the atomic rename).
 # Adjust the dnsmasq directory if your static-hosts file lives elsewhere.
 NoNewPrivileges=yes
 PrivateTmp=yes
@@ -22,7 +23,7 @@ ProtectKernelModules=yes
 ProtectControlGroups=yes
 RestrictSUIDSGID=yes
 LockPersonality=yes
-ReadWritePaths=-/var/lib/homelab-hud -/run/homelab-hud -/etc/samba/smb.conf -/etc/NetworkManager/dnsmasq-shared.d
+ReadWritePaths=-/var/lib/homelab-hud -/run/homelab-hud -/etc/samba -/etc/NetworkManager/dnsmasq-shared.d
 LimitNOFILE=65536
 
 [Install]

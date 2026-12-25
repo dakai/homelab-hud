@@ -20,6 +20,7 @@ systemctl disable --now homelab-guardian.service 2>/dev/null || true
 rm -f /etc/systemd/system/homelab-agent.service /etc/systemd/system/homelab-guardian.service
 systemctl daemon-reload
 rm -f /usr/local/bin/homelab-agent /usr/local/bin/homelab-guardian
+rm -f /usr/lib/tmpfiles.d/homelab-hud.conf
 rm -rf /usr/share/homelab-hud
 
 if [ "$PURGE" = 1 ]; then

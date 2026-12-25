@@ -106,9 +106,11 @@ sudo ./deploy/uninstall.sh --purge  # removes everything
   mode/select (not persisted), `table inet homelab` (compiled to
   `/run/homelab-hud/policy.nft`), the managed block in `/etc/samba/smb.conf`,
   whitelisted service restarts, WAN reconnect via NetworkManager, and
-  backups under `<dataDir>/backups`. The agent systemd unit therefore needs
-  write access to those paths — review `ReadWritePaths` in
-  `deploy/systemd/homelab-agent.service` before enabling on a hardened host.
+  backups under `<dataDir>/backups`. The agent and guardian units ship with
+  `ReadWritePaths` covering `<dataDir>`, `/run/homelab-hud`, `/etc/samba` and
+  `/etc/NetworkManager/dnsmasq-shared.d`; adjust them if your config files
+  live elsewhere. A tmpfiles.d entry (`homelab-hud.conf`) recreates
+  `/run/homelab-hud` at boot.
 - Collectors run as root (mihomo secret, SMART, conntrack, RAPL). The systemd
   unit keeps the hardening; capability bounding was tuned in M4.
 - The Tools tab runs `ping`, `traceroute`, `tcpdump` and `iperf3`/
