@@ -17,6 +17,7 @@ import (
 
 	"homelab-hud/internal/collect"
 	"homelab-hud/internal/config"
+	"homelab-hud/internal/store"
 )
 
 const testSiteJSON = `{
@@ -201,6 +202,87 @@ func TestStream(t *testing.T) {
 	}
 	if !seen["telemetry"] {
 		t.Error("missing telemetry event")
+	}
+}
+
+func TestHistoryUnavailable(t *testing.T) {
+	srv := testServer(t, "", nil)
+	h := srv.Handler()
+	for _, p := range []string{"/api/v1/timeline", "/api/v1/history/interfaces", "/api/v1/history/host"} {
+		rec := doReq(h, http.MethodGet, p, "127.0.0.1:4180")
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Errorf("%s: status = %d, want 503", p, rec.Code)
+		}
+	}
+}
+
+func TestHistoryEndpointsWithStore(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "history.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+
+	now := time.Now()
+	f := func(v float64) *float64 { return &v }
+	if err := st.AddEvent(now, "wan", "warn", "WAN down", `{"up":false}`); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.InsertIfaceSample(now, "eth0", f(100), f(10), 1, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.InsertHostSample(store.HostSample{TS: now, CPUPercent: f(5), MemUsedPercent: f(20), Load1: f(0.1), TempMaxC: f(45), PowerW: f(3)}); err != nil {
+		t.Fatal(err)
+	}
+
+	site := testSite(t)
+	col := collect.New(collect.Options{Site: site, Runner: failRunner{}})
+	srv := New(Options{Site: site, StaticDir: "", Logger: testLogger(), Collector: col, Store: st})
+	h := srv.Handler()
+
+	rec := doReq(h, http.MethodGet, "/api/v1/timeline?limit=10", "127.0.0.1:4180")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("timeline: %d %s", rec.Code, rec.Body.String())
+	}
+	var tl struct {
+		Events []store.Event `json:"events"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &tl); err != nil {
+		t.Fatal(err)
+	}
+	if len(tl.Events) != 1 || tl.Events[0].Message != "WAN down" {
+		t.Errorf("events = %+v", tl.Events)
+	}
+
+	rec = doReq(h, http.MethodGet, "/api/v1/history/interfaces?window=1h", "127.0.0.1:4180")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("history/interfaces: %d %s", rec.Code, rec.Body.String())
+	}
+	var ih store.InterfaceHistory
+	if err := json.Unmarshal(rec.Body.Bytes(), &ih); err != nil {
+		t.Fatal(err)
+	}
+	if len(ih.Series) != 1 || ih.Series[0].Iface != "eth0" || len(ih.Series[0].Points) != 1 {
+		t.Errorf("history = %+v", ih)
+	}
+
+	rec = doReq(h, http.MethodGet, "/api/v1/history/host?window=1h", "127.0.0.1:4180")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("history/host: %d %s", rec.Code, rec.Body.String())
+	}
+	var hh store.HostHistory
+	if err := json.Unmarshal(rec.Body.Bytes(), &hh); err != nil {
+		t.Fatal(err)
+	}
+	if len(hh.Points) != 1 || hh.Points[0].CPUPercent == nil || *hh.Points[0].CPUPercent != 5 {
+		t.Errorf("host history = %+v", hh)
+	}
+
+	for _, p := range []string{"/api/v1/history/interfaces?window=bogus", "/api/v1/history/host?window=bogus", "/api/v1/timeline?limit=0"} {
+		rec := doReq(h, http.MethodGet, p, "127.0.0.1:4180")
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: status = %d, want 400", p, rec.Code)
+		}
 	}
 }
 

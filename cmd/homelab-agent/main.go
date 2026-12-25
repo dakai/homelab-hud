@@ -9,12 +9,15 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
 	"homelab-hud/internal/collect"
 	"homelab-hud/internal/config"
+	"homelab-hud/internal/history"
 	"homelab-hud/internal/server"
+	"homelab-hud/internal/store"
 	"homelab-hud/internal/version"
 )
 
@@ -66,11 +69,21 @@ func main() {
 
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	mgr := collect.New(collect.Options{Site: site})
+
+	dbPath := filepath.Join(site.DataDir, "history.db")
+	st, err := store.Open(dbPath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "homelab-agent: open history store %s: %v (use -data to pick a writable directory)\n", dbPath, err)
+		os.Exit(1)
+	}
+	defer func() { _ = st.Close() }()
+
 	srv := server.New(server.Options{
 		Site:      site,
 		StaticDir: static,
 		Logger:    logger,
 		Collector: mgr,
+		Store:     st,
 	})
 
 	httpSrv := &http.Server{
@@ -85,6 +98,8 @@ func main() {
 	defer stop()
 
 	go mgr.Warm(ctx)
+	rec := history.New(mgr, st, logger)
+	go rec.Run(ctx)
 
 	errCh := make(chan error, 1)
 	go func() {

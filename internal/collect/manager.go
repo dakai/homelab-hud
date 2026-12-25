@@ -44,6 +44,11 @@ type Manager struct {
 	lastCPU    *float64
 	prevRAPL   raplSample
 	prevRAPLAt time.Time
+
+	probesMu      sync.Mutex
+	probesVal     []ProbeResult
+	probesAt      time.Time
+	probesRunning bool
 }
 
 type cacheEntry struct {

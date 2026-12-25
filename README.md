@@ -4,25 +4,39 @@ A local, read-mostly console for a Debian-based home router: WAN/LAN health,
 ports, clients, mihomo proxy, storage, services and hardware on one page.
 One Go binary + one React page, no cloud, no external database.
 
-> **Status: M1 (read-only collectors + SSE).** The agent now exposes live
-> `/api/v1/{network,clients,proxy,storage,services,hardware,wan,vnstat,telemetry}`
-> endpoints and an SSE stream at `/api/v1/stream`. The web page is still the
-> M0 shell; M2 builds the real pages. No write paths yet.
+> **Status: M2 (dashboard + history).** Read-only pages for overview, network,
+> clients, proxy, storage, services, hardware and timeline; live SSE updates;
+> SQLite history with 1s/1m/1h rollups and a 90-day event timeline. No auth or
+> write paths yet (M3/M4).
 
 ## Layout
 
 ```
 cmd/homelab-agent/     agent entry point
 internal/config/       site.json loader + validation (no topology in code)
+internal/collect/      read-only collectors (network, clients, proxy, storage, services, hardware, wan, vnstat)
+internal/history/      recorder: samples + event diffs (WAN, iface, proxy, clients)
+internal/store/        SQLite history, rollups, retention, event timeline
 internal/httpx/        JSON helpers, security headers, host guard, logging
-internal/server/       routes, overview stub, static SPA serving
-internal/sysx/         injectable command runner (for M1 collectors)
+internal/server/       routes, overview, API handlers, SSE stream, static SPA serving
+internal/sysx/         injectable command runner (for collectors)
 internal/version/      build identity
 web/                   React 19 + TypeScript + Vite + Tailwind 4 SPA
+web/src/pages/         Overview, Network, Clients, Proxy, Storage, Services, Hardware, Timeline, Settings
 deploy/                systemd unit, Caddyfile, install/uninstall, site example
 docs/                  config reference, install, security, roadmap
 testdata/              sanitized fixtures (reserved ranges only)
 ```
+
+## API
+
+- `GET /api/v1/overview` — host facts + config summary + live sections
+- `GET /api/v1/{network,clients,proxy,storage,services,hardware,wan,vnstat,telemetry}`
+- `GET /api/v1/history/interfaces?window=1h|6h|24h|7d|30d`
+- `GET /api/v1/history/host?window=1h|6h|24h|7d|30d`
+- `GET /api/v1/timeline?limit=100`
+- `GET /api/v1/stream` — SSE: `telemetry` (1s), `proxy` (2s), `clients` (5s)
+- `GET /api/v1/health`
 
 ## Quick start (development)
 
@@ -33,8 +47,9 @@ make build
 # 2. Create a config (site.json is gitignored; use reserved values for dev)
 cp deploy/site.example.json site.json
 
-# 3. Run on loopback
-./bin/homelab-agent -config ./site.json -static ./web/dist
+# 3. Run on loopback (SQLite history goes in the data dir)
+mkdir -p .data
+./bin/homelab-agent -config ./site.json -static ./web/dist -data ./.data
 # open http://127.0.0.1:4180/   (add ?demo=1 for a fictional demo)
 ```
 

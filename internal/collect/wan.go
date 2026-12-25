@@ -4,6 +4,7 @@ import (
 	"context"
 	"regexp"
 	"strconv"
+	"sync"
 	"time"
 )
 
@@ -60,18 +61,59 @@ func (m *Manager) WAN(ctx context.Context) WANStatus {
 	})
 }
 
+// probes refreshes in the background once a first result exists, so a slow or
+// unreachable target never blocks an overview request after warm-up.
 func (m *Manager) probes(ctx context.Context) []ProbeResult {
-	return cacheValue(m, "probes", 30*time.Second, func(context.Context) []ProbeResult {
-		targets := m.site.WAN.ProbeTargets
-		if len(targets) > 4 {
-			targets = targets[:4]
+	m.probesMu.Lock()
+	if !m.probesAt.IsZero() && m.now().Sub(m.probesAt) < 30*time.Second {
+		v := m.probesVal
+		m.probesMu.Unlock()
+		return v
+	}
+	if !m.probesAt.IsZero() {
+		if !m.probesRunning {
+			m.probesRunning = true
+			go m.refreshProbes()
 		}
-		out := make([]ProbeResult, 0, len(targets))
-		for _, t := range targets {
-			out = append(out, m.ping(ctx, t))
-		}
-		return out
-	})
+		v := m.probesVal
+		m.probesMu.Unlock()
+		return v
+	}
+	m.probesMu.Unlock()
+
+	v := m.runProbes(ctx)
+	m.probesMu.Lock()
+	m.probesVal = v
+	m.probesAt = m.now()
+	m.probesMu.Unlock()
+	return v
+}
+
+func (m *Manager) refreshProbes() {
+	v := m.runProbes(context.Background())
+	m.probesMu.Lock()
+	m.probesVal = v
+	m.probesAt = m.now()
+	m.probesRunning = false
+	m.probesMu.Unlock()
+}
+
+func (m *Manager) runProbes(ctx context.Context) []ProbeResult {
+	targets := m.site.WAN.ProbeTargets
+	if len(targets) > 4 {
+		targets = targets[:4]
+	}
+	out := make([]ProbeResult, len(targets))
+	var wg sync.WaitGroup
+	for i, t := range targets {
+		wg.Add(1)
+		go func(i int, t string) {
+			defer wg.Done()
+			out[i] = m.ping(ctx, t)
+		}(i, t)
+	}
+	wg.Wait()
+	return out
 }
 
 func (m *Manager) ping(ctx context.Context, target string) ProbeResult {

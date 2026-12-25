@@ -8,6 +8,7 @@ import (
 	"homelab-hud/internal/collect"
 	"homelab-hud/internal/config"
 	"homelab-hud/internal/httpx"
+	"homelab-hud/internal/store"
 )
 
 type Options struct {
@@ -16,6 +17,7 @@ type Options struct {
 	Logger    *slog.Logger
 	Now       func() time.Time
 	Collector *collect.Manager
+	Store     *store.Store
 }
 
 type Server struct {
@@ -25,6 +27,7 @@ type Server struct {
 	started    time.Time
 	now        func() time.Time
 	col        *collect.Manager
+	st         *store.Store
 	mux        *http.ServeMux
 	apiMethods map[string]string
 }
@@ -36,6 +39,7 @@ func New(opts Options) *Server {
 		logger:    opts.Logger,
 		now:       opts.Now,
 		col:       opts.Collector,
+		st:        opts.Store,
 	}
 	if s.logger == nil {
 		s.logger = slog.Default()
@@ -60,24 +64,30 @@ func New(opts Options) *Server {
 	mux.HandleFunc("GET /api/v1/wan", s.handleWAN)
 	mux.HandleFunc("GET /api/v1/vnstat", s.handleVnstat)
 	mux.HandleFunc("GET /api/v1/telemetry", s.handleTelemetry)
+	mux.HandleFunc("GET /api/v1/timeline", s.handleTimeline)
+	mux.HandleFunc("GET /api/v1/history/interfaces", s.handleHistoryInterfaces)
+	mux.HandleFunc("GET /api/v1/history/host", s.handleHistoryHost)
 	mux.HandleFunc("GET /api/v1/stream", s.handleStream)
 	mux.HandleFunc("/api", s.handleAPINotFound)
 	mux.HandleFunc("/api/", s.handleAPINotFound)
 	mux.HandleFunc("/", s.handleStatic)
 	s.mux = mux
 	s.apiMethods = map[string]string{
-		"/api/v1/health":    "GET, HEAD",
-		"/api/v1/overview":  "GET, HEAD",
-		"/api/v1/network":   "GET, HEAD",
-		"/api/v1/clients":   "GET, HEAD",
-		"/api/v1/proxy":     "GET, HEAD",
-		"/api/v1/storage":   "GET, HEAD",
-		"/api/v1/services":  "GET, HEAD",
-		"/api/v1/hardware":  "GET, HEAD",
-		"/api/v1/wan":       "GET, HEAD",
-		"/api/v1/vnstat":    "GET, HEAD",
-		"/api/v1/telemetry": "GET, HEAD",
-		"/api/v1/stream":    "GET, HEAD",
+		"/api/v1/health":             "GET, HEAD",
+		"/api/v1/overview":           "GET, HEAD",
+		"/api/v1/network":            "GET, HEAD",
+		"/api/v1/clients":            "GET, HEAD",
+		"/api/v1/proxy":              "GET, HEAD",
+		"/api/v1/storage":            "GET, HEAD",
+		"/api/v1/services":           "GET, HEAD",
+		"/api/v1/hardware":           "GET, HEAD",
+		"/api/v1/wan":                "GET, HEAD",
+		"/api/v1/vnstat":             "GET, HEAD",
+		"/api/v1/telemetry":          "GET, HEAD",
+		"/api/v1/timeline":           "GET, HEAD",
+		"/api/v1/history/interfaces": "GET, HEAD",
+		"/api/v1/history/host":       "GET, HEAD",
+		"/api/v1/stream":             "GET, HEAD",
 	}
 	return s
 }

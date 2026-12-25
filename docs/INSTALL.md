@@ -81,9 +81,14 @@ sudo ./deploy/uninstall.sh          # keeps config + data
 sudo ./deploy/uninstall.sh --purge  # removes everything
 ```
 
-## Notes for M1
+## Notes for M2
 
 - No authentication yet (M3). Keep it on loopback + TLS and do not expose it.
 - The rescue listener (`rescuePort`) and write transactions arrive in M4.
-- Collectors run as root (mihomo secret, SMART, conntrack, RAPL). In M1 the
-  systemd unit keeps the M0 hardening; capability bounding is tuned in M4.
+- Collectors run as root (mihomo secret, SMART, conntrack, RAPL). The systemd
+  unit keeps the M0 hardening; capability bounding is tuned in M4.
+- History is stored in `<dataDir>/history.db` (mode 600, dir 700). Retention:
+  raw 1h, 1-minute 7d, 1-hour 90d, events 90d.
+- `go.mod` targets Go 1.26 (the pure-Go SQLite driver needs it). Debian's
+  `golang-go` 1.24 package is fine: Go downloads the 1.26 toolchain
+  automatically (`GOTOOLCHAIN=auto`). CI uses Go 1.26.

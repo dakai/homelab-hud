@@ -17,8 +17,11 @@ proxy on the LAN or a trusted tailnet.
 - No secrets are stored in `site.json`. The mihomo secret (M1) is read at
   runtime from the root-only config and never returned by the API.
 - `site.json` and the data dir are root-only (`600` / `700`).
+- History (`history.db`) stores interface rates, host metrics, client MAC/IP
+  samples and events. Treat the data dir as sensitive; it is root-only.
+- In `?demo=1` mode all data is fictional and generated in the browser.
 
-## Known limits (M0)
+## Known limits (M2)
 
 - No login, session or token yet; anyone who can reach the listener is an
   administrator. Keep it on loopback.
