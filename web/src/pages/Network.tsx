@@ -40,8 +40,9 @@ function StaticHostsEditor({ data }: { data: DashboardData }) {
     setErr(null)
     try {
       await putStaticHosts(rows.map((r) => ({ mac: r.mac.trim(), ip: r.ip.trim(), name: (r.name ?? '').trim() })))
-      setMsg('Saved — confirm or cancel in the banner above (30s). dnsmasq is reloaded with SIGHUP.')
+      setMsg('Applied — NOT confirmed yet: it rolls back in 30s unless you confirm in the yellow banner (top of this page).')
       setDirty(false)
+      document.getElementById('pending-banner')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
       await data.refresh()
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))

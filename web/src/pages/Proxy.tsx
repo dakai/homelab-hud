@@ -19,7 +19,7 @@ function GroupRow({ g, onDone }: { g: ProxyGroup; onDone: () => Promise<void> })
     setErr(null)
     try {
       await proxySelect(g.name, choice)
-      setMsg('Applied — confirm or cancel in the banner above (30s).')
+      setMsg('Applied — NOT confirmed yet: rolls back in 30s unless confirmed in the yellow banner.')
       await onDone()
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
@@ -91,7 +91,7 @@ export default function Proxy({ data }: { data: DashboardData }) {
     setModeErr(null)
     try {
       await proxySetMode(mode)
-      setModeMsg(`Mode set to ${mode} — confirm or cancel in the banner above (30s).`)
+      setModeMsg(`Mode set to ${mode} — NOT confirmed yet: rolls back in 30s unless confirmed in the yellow banner.`)
       await data.refresh()
     } catch (e) {
       setModeErr(e instanceof Error ? e.message : String(e))

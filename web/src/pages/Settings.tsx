@@ -423,7 +423,7 @@ function SystemCard({ data }: { data: DashboardData }) {
                     disabled={busy !== null}
                     onClick={() => {
                       if (window.confirm(`Restore ${b.name}? Current config is snapshotted and you confirm/cancel in the banner.`)) {
-                        void run('restore', () => restoreBackup(b.name), 'Restore applied — confirm or cancel in the banner above (30s). Restart the agent afterwards for site/auth changes.')
+                        void run('restore', () => restoreBackup(b.name), 'Restore applied — NOT confirmed yet: rolls back in 30s unless confirmed in the yellow banner. Restart the agent afterwards for site/auth changes.')
                       }
                     }}
                     className="rounded bg-sky-500/20 px-2 py-1 text-[11px] font-medium text-sky-200 hover:bg-sky-500/30 disabled:opacity-40"

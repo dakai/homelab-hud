@@ -79,7 +79,7 @@ function PolicyCard({ data }: { data: DashboardData }) {
           schedule: presetWindows(preset, start, end, days),
           dailyQuotaBytes: Math.round(mb * 1048576),
         }),
-      'Policy saved — confirm or cancel in the banner above (30s).',
+      'Policy saved — NOT confirmed yet: rolls back in 30s unless confirmed in the yellow banner.',
     )
     setEditing(null)
   }

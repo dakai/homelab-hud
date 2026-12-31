@@ -42,7 +42,7 @@ function SambaCard({ data }: { data: DashboardData }) {
           validUsers: r.validUsers ?? [],
         })),
       )
-      setMsg('Saved — confirm or cancel in the banner above (30s). smbd is reloaded.')
+      setMsg('Saved — NOT confirmed yet: rolls back in 30s unless confirmed in the yellow banner. smbd is reloaded.')
       setDirty(false)
       await data.refresh()
     } catch (e) {

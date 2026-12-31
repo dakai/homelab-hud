@@ -170,6 +170,15 @@ function PendingBanner({ onResolved }: { onResolved: () => void }) {
     }
   }, [])
 
+  // Scroll the banner into view whenever a new change becomes pending, so it
+  // is noticed (and confirmed) even when the save happened far down a page.
+  const pendingId = pending?.id
+  useEffect(() => {
+    if (pendingId) {
+      document.getElementById('pending-banner')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+    }
+  }, [pendingId])
+
   if (!pending) return null
 
   const act = async (fn: (id: string) => Promise<unknown>) => {
@@ -187,7 +196,7 @@ function PendingBanner({ onResolved }: { onResolved: () => void }) {
   }
 
   return (
-    <div role="status" aria-live="polite" className="mt-4 rounded-lg border border-amber-500/50 bg-amber-500/10 px-4 py-3">
+    <div id="pending-banner" role="status" aria-live="polite" className="sticky top-3 z-30 mt-4 rounded-lg border border-amber-500/50 bg-amber-900/95 px-4 py-3 shadow-lg shadow-black/40 backdrop-blur">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium text-amber-200">Change awaiting confirmation</div>
