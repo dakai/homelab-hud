@@ -57,19 +57,32 @@ curl -s http://127.0.0.1:4180/api/v1/health
 curl -s http://127.0.0.1:4180/api/v1/overview
 ```
 
-## 4. HTTPS (LAN or tailnet only)
+## 4. HTTPS on the LAN, HTTP over Tailscale
 
-The agent must stay on loopback. Put Caddy in front:
+The agent must stay on loopback. Put Caddy in front for the LAN:
 
 ```sh
 sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
 # edit host names and set them in site.json allowedHosts
-sudo systemctl reload caddy
+sudo systemctl reload caddy      # use restart if the bind address changed
 ```
 
-Caddy uses `tls internal` (its own CA) for LAN names; install Caddy's root
-certificate on phones or use `tailscale cert` for the tailnet name. Never
-forward this port from the WAN.
+Caddy uses `tls internal` (its own CA) and binds only the LAN gateway IP
+(`bind`), so install Caddy's root certificate on phones. Never forward this
+port from the WAN.
+
+For tailnet access, plain HTTP is fine (WireGuard-encrypted). Tailscale
+Serve binds the `tailscale0` interface only and forwards the original Host
+header, which must be listed in `site.json` `allowedHosts`:
+
+```sh
+sudo tailscale serve --bg --http=80 http://127.0.0.1:4180
+# -> http://<host>.<tailnet>.ts.net/   (persists in tailscaled state)
+```
+
+The session cookie is only marked `Secure` when the request arrives over
+TLS or with `X-Forwarded-Proto: https`, so login works over the tailnet HTTP
+URL. Use `tailscale serve --http=80 off` to remove it.
 
 ## 5. Update
 

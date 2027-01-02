@@ -6,8 +6,13 @@
 # Host names must also be listed in allowedHosts in site.json.
 # Everything is proxied to the agent, including /api/v1/*, the SSE stream
 # (/api/v1/stream), POST /mcp and GET /llms.txt.
-
+#
+# The listener is bound to the LAN gateway IP only, so the tailnet interface
+# is free for plain-HTTP access via Tailscale Serve (WireGuard-encrypted):
+#   tailscale serve --bg --http=80 http://127.0.0.1:4180
+#   -> http://<host>.<tailnet>.ts.net/
 {$HUD_HOSTNAME:homelab.lan}, {$HUD_LAN_IP:192.0.2.1} {
+	bind {$HUD_LAN_IP:192.0.2.1}
 	tls internal
 	encode gzip
 
